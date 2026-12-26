@@ -123,7 +123,7 @@ exports.runBrowser=async ({origin,guildId,ownerToken})=>{
   const image=await sharp({create:{width:32,height:32,channels:3,background:'#367b8c'}}).png().toBuffer()
   try{
     for(const [language,width,height] of [['en',1440,900],['ru',375,812]]){
-      const context=await browser.newContext({viewport:{width,height},locale:language,serviceWorkers:'block',reducedMotion:'reduce'})
+      const context=await browser.newContext({viewport:{width,height},locale:language,ignoreHTTPSErrors:true,serviceWorkers:'block',reducedMotion:'reduce'})
       try{
         await context.addInitScript(lang=>{
           localStorage.setItem('language',lang)
@@ -212,7 +212,7 @@ exports.runBrowser=async ({origin,guildId,ownerToken})=>{
 
         // Actual backend-issued, synthetic global owner session for the owner-only chart/dashboard routes.
         const host=new URL(origin).hostname
-        await context.addCookies([{name:'raid_session',value:ownerToken,domain:host,path:'/api',httpOnly:true,secure:false,sameSite:'Lax'}])
+        await context.addCookies([{name:'raid_session',value:ownerToken,domain:host,path:'/api',httpOnly:true,secure:new URL(origin).protocol==='https:',sameSite:'Lax'}])
         const me=await context.request.get(origin+'/api/auth/me')
         assert.equal(me.status(),200)
         assert.equal((await me.json()).isBotOwner,true)

@@ -1,8 +1,8 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req, Res, UnauthorizedException, ForbiddenException } from '@nestjs/common'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Request, Response } from 'express'
 import { cookieValue } from '../api/auth/session.service'
-import { publicOrigin } from '../api/auth/origin'
+import { hostMatches, parsePublicOrigin, publicOriginOverride, requestOrigin } from '../api/auth/origin'
 import { RedisCacheService } from '../cache/redis-cache.service'
 import { SetupConfigService } from './setup-config.service'
 import { deriveKey, secretFile } from './state'
@@ -42,21 +42,38 @@ export class SetupController {
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw new UnauthorizedException('Setup authorization expired')
     return token
   }
-  private async authorize(req: Request) {
-    if (await this.cache.getAuthSession(this.key(this.token(req))) !== 'authorized')
-      throw new UnauthorizedException('Setup authorization expired')
+  private address(req: Request) {
+    const address = requestOrigin(req.headers.origin)
+    const override = publicOriginOverride()
+    // Browser Fetch Metadata prevents cross-origin form/fetch bootstrap; an untrusted
+    // non-browser request still needs the one-time 256-bit host code.
+    if (!address || req.headers['sec-fetch-site'] !== 'same-origin' ||
+        (override && address.origin !== override.origin)) throw new ForbiddenException('Invalid request origin')
+    return address
   }
-  private options() {
-    return { httpOnly: true, sameSite: 'strict' as const, secure: publicOrigin().secure, path: '/api/setup' }
+  private async authorize(req: Request, requireConfirmed = true) {
+    const address = this.address(req)
+    const key = this.key(this.token(req))
+    const raw = await this.cache.getAuthSession(key)
+    let session: { origin: string; confirmed: boolean }
+    try {
+      session = JSON.parse(raw || '')
+      if (typeof session.origin !== 'string' || typeof session.confirmed !== 'boolean') throw new Error()
+    } catch { throw new UnauthorizedException('Setup authorization expired') }
+    if (session.origin !== address.origin) throw new ForbiddenException('Setup session belongs to another origin')
+    if (requireConfirmed && !session.confirmed) throw new BadRequestException('Confirm the public address first')
+    return { key, raw: raw!, session, address }
+  }
+  private options(origin: string) {
+    return { httpOnly: true, sameSite: 'strict' as const, secure: parsePublicOrigin(origin).secure, path: '/api/setup' }
   }
   @Get('status')
-  async status() {
-    return { isCompleted: await this.setup.status(), callbackUrl: publicOrigin().redirect }
-  }
+  async status() { return this.setup.publicStatus() }
   @Post('verify-host')
   @HttpCode(200)
   async host(@Body() input: unknown, @Req() req: Request, @Res({passthrough: true}) res: Response) {
     await this.setup.assertOpen()
+    const address = this.address(req)
     const body = object(input, ['code'])
     const valid = typeof body.code === 'string' && /^[a-f0-9]{64}$/.test(body.code)
     const code = valid ? Buffer.from(body.code as string, 'hex') : Buffer.alloc(32)
@@ -66,9 +83,32 @@ export class SetupController {
     const previous = cookieValue(req, COOKIE)
     if (previous && /^[A-Za-z0-9_-]{43}$/.test(previous)) await this.cache.deleteAuthSession(this.key(previous))
     const token = randomBytes(32).toString('base64url')
-    await this.cache.setAuthSession(this.key(token), 'authorized', TTL)
-    res.cookie(COOKIE, token, { ...this.options(), maxAge: TTL * 1000 })
+    await this.cache.setAuthSession(this.key(token), JSON.stringify({origin:address.origin,confirmed:false}), TTL)
+    res.cookie(COOKIE, token, { ...this.options(address.origin), maxAge: TTL * 1000 })
     return { verified: true, expiresIn: TTL }
+  }
+  @Post('verify-origin')
+  @HttpCode(200)
+  async origin(@Body() input: unknown, @Req() req: Request) {
+    await this.setup.assertOpen()
+    const auth = await this.authorize(req, false)
+    let proposed
+    try { proposed = parsePublicOrigin(object(input, ['publicOrigin']).publicOrigin) }
+    catch { throw new BadRequestException('Invalid public origin') }
+    const override = publicOriginOverride()
+    if (override && override.origin !== proposed.origin) throw new BadRequestException('Public address is fixed by PUBLIC_ORIGIN')
+    if (proposed.origin !== auth.address.origin) {
+      // No server-side request to the proposed origin; no transfer token, cookie or
+      // credentials in a redirect. The user must reopen there and prove the code again.
+      return { confirmed:false,publicOrigin:proposed.origin,callbackUrl:null,requiresNavigation:true }
+    }
+    if (!hostMatches(auth.address, req.headers.host)) throw new BadRequestException('Reverse proxy must preserve the public Host header')
+    if (!auth.session.confirmed) {
+      const updated = await this.cache.updateAuthSession(auth.key, auth.raw, JSON.stringify({origin:proposed.origin,confirmed:true}))
+      if (!updated) await this.authorize(req)
+    }
+    await this.setup.assertOpen()
+    return { confirmed:true,publicOrigin:proposed.origin,callbackUrl:proposed.redirect,requiresNavigation:false }
   }
   @Post('verify-bot')
   @HttpCode(200)
@@ -94,7 +134,8 @@ export class SetupController {
   @HttpCode(200)
   async complete(@Body() input: unknown, @Req() req: Request, @Res({passthrough: true}) res: Response) {
     await this.setup.assertOpen()
-    await this.authorize(req)
+    const auth = await this.authorize(req)
+    if (!hostMatches(auth.address, req.headers.host)) throw new BadRequestException('Reverse proxy must preserve the public Host header')
     const body = object(input, ['discordToken','clientId','clientSecret','ownerIds','telegramToken','telegramChatId'])
     const discordToken = botToken(body.discordToken)
     const clientId = applicationId(body.clientId)
@@ -109,10 +150,10 @@ export class SetupController {
     if (!result.intents.members || !result.intents.messages) throw new BadRequestException('Enable required Discord privileged intents')
     await verifyClient(clientId, secret)
     if (telegramToken && telegramChatId) await verifyTelegram(telegramToken, telegramChatId)
-    await this.setup.complete(clientId, ownerIds, { discordToken, clientSecret: secret, telegramToken, telegramChatId }, () => this.authorize(req))
+    await this.setup.complete(clientId, ownerIds, { discordToken, clientSecret: secret, telegramToken, telegramChatId }, auth.address.origin, async () => { await this.authorize(req) })
     const key = this.key(this.token(req))
     await this.cache.deleteAuthSession(key).catch(() => undefined)
-    res.clearCookie(COOKIE, this.options())
+    res.clearCookie(COOKIE, this.options(auth.address.origin))
     return { isCompleted: true }
   }
 }

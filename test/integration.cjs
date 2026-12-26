@@ -25,7 +25,7 @@ async function run() {
   process.env.RAID_STATE_DIR=fixture.dir
   await setupTest.runCryptoChecks(fixture)
   const stateFs=require('node:fs/promises'), statePath=require('node:path')
-  let network
+  let network,proxy
   const name = 'raid_test_' + randomBytes(6).toString('hex')
   const pg = new Pg({
     host: '127.0.0.1',
@@ -37,7 +37,9 @@ async function run() {
   await pg.connect()
   await pg.query('CREATE DATABASE ' + name)
   let app
-  const port = await freePort(), origin = 'http://127.0.0.1:' + port
+  const port = await freePort(), backend = 'http://127.0.0.1:' + port
+  proxy=await require('./https-proxy.cjs').createProxy(port,fixture.dir)
+  const origin=proxy.origin
   try {
     Object.assign(process.env, {
       DB_NAME: name,
@@ -45,10 +47,10 @@ async function run() {
       NODE_ENV: 'production',
       REDIS_PORT: process.env.REDIS_PORT || '6379',
        REDIS_DB: '15',
-       PUBLIC_ORIGIN: origin,
+       PUBLIC_ORIGIN: '',
       REDIS_HOST: '127.0.0.1',
     })
-    network=setupTest.mockFetch(origin,fixture)
+    network=setupTest.mockFetch(origin,fixture,backend)
     let loginCalls=0
     Client.prototype.login = async (token) => { assert.equal(token,fixture.discordToken); loginCalls++; return 'offline' }
     const db = new DataSource({
@@ -86,21 +88,36 @@ async function run() {
     }
     app=await launch()
     assert.equal(loginCalls,0,'Discord login before setup')
-    await setupTest.runSetup({origin,f:fixture,network,app})
+    await setupTest.runSetup({origin,backend,f:fixture,network,app})
     for(let i=0;i<30 && loginCalls<1;i++)await new Promise(r=>setTimeout(r,100))
     assert.equal(loginCalls,1)
     await app.close(); app=undefined
     app=await launch()
     for(let i=0;i<30 && loginCalls<2;i++)await new Promise(r=>setTimeout(r,100))
     assert.equal(loginCalls,2)
-    assert.equal(await fetch(origin+'/api/setup/status').then(r=>r.json()).then(x=>x.isCompleted),true)
-    assert.equal((await fetch(origin+'/api/setup/verify-host',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:fixture.code})})).status,410)
+    assert.deepEqual(await fetch(origin+'/api/setup/status').then(r=>r.json()),{isCompleted:true,publicOrigin:origin,callbackUrl:origin+'/api/auth/callback',overrideActive:false})
+    assert.equal((await fetch(origin+'/api/setup/verify-host',{method:'POST',headers:{Origin:origin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json'},body:JSON.stringify({code:fixture.code})})).status,410)
     // Even the completed host-code endpoint is rate-limited; the status route remains available.
-    const hostProbe=()=>fetch(origin+'/api/setup/verify-host',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:fixture.code})})
+    const hostProbe=()=>fetch(origin+'/api/setup/verify-host',{method:'POST',headers:{Origin:origin,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json'},body:JSON.stringify({code:fixture.code})})
     for(let i=0;i<7;i++)assert.equal((await hostProbe()).status,410)
     assert.equal((await hostProbe()).status,429)
     console.log('Restart loaded encrypted configuration, refused setup replay, rate-limited host attempts and started gateway once')
+    // Test the explicit override on a real restart; the database origin is never overwritten.
+    await app.close(); app=undefined
+    const override='https://recovery.example.invalid'
+    process.env.PUBLIC_ORIGIN=override
+    app=await launch()
+    assert.deepEqual(await fetch(origin+'/api/setup/status').then(r=>r.json()),{isCompleted:true,publicOrigin:override,callbackUrl:override+'/api/auth/callback',overrideActive:true})
+    const overrideLogin=await fetch(origin+'/api/auth/login',{redirect:'manual',headers:{Host:new URL(override).host}})
+    assert.equal(new URL(overrideLogin.headers.get('location')).searchParams.get('redirect_uri'),override+'/api/auth/callback')
+    assert.equal((await app.get(DataSource).query('SELECT public_origin FROM setup_config WHERE id=1'))[0].public_origin,origin)
+    await app.close(); app=undefined
+    delete process.env.PUBLIC_ORIGIN
+    app=await launch()
+    assert.equal((await fetch(origin+'/api/setup/status').then(r=>r.json())).publicOrigin,origin)
+    console.log('Stored origin persisted across restart and emergency override; removal restored the confirmed origin')
     const ds = app.get(DataSource)
+    await setupTest.runOriginMigrationChecks(ds,origin)
     assert.equal(
       (await ds.query('select drop_result from kill_logs'))[0].drop_result,
       'legacy',
@@ -194,7 +211,7 @@ async function run() {
     // Test a rotated service instance against the real Redis session store.
     const activeSecret = require('../dist/api/auth/origin').sessionSecret()
     const originalRequest = { headers: { cookie: SESSION_COOKIE + '=' + token } }
-    const originalKey = 'auth:session:' + require('node:crypto').createHmac('sha256', activeSecret).update(token).digest('hex')
+    const originalKey = 'auth:session:v2:' + require('node:crypto').createHmac('sha256', activeSecret).update(origin+'\0'+token).digest('hex')
     const ttl = await cache.redis.ttl(originalKey)
     assert.ok(ttl > 0 && ttl <= 8 * 60 * 60)
     try {
@@ -213,7 +230,7 @@ async function run() {
     console.log('Redis HMAC session rotation passed')
     const ownerIdentity = {sub:setupTest.ownerId,username:'owner',avatar:null,isBotOwner:true,guilds:[]}
     const headers = token => ({Cookie:SESSION_COOKIE+'='+token, Origin:origin})
-    const url = (await app.getUrl()) + '/api/guilds/' + guildId
+    const url = origin + '/api/guilds/' + guildId
     assert.equal((await fetch(url + '/roles')).status, 401)
     assert.equal((await fetch(url + '/roles',{headers:{Authorization:'Bearer '+token}})).status,401)
     assert.equal((await fetch(url+'/preset',{method:'PUT',headers:{Cookie:SESSION_COOKIE+'='+token,'Content-Type':'application/json'},body:JSON.stringify({gamePreset:'custom'})})).status,403)
@@ -518,7 +535,7 @@ async function run() {
       assert.equal(res.status, 201)
       const { imageUrl } = await res.json()
       try {
-        assert.equal((await fetch((await app.getUrl()) + imageUrl)).status, 200)
+        assert.equal((await fetch(origin + imageUrl)).status, 200)
         const profile = {
           bossName: 'zaken',
           respawnHours: 24,
@@ -570,7 +587,7 @@ async function run() {
         assert.equal(embed.color, 0x111222)
         assert.equal(embed.image.url, 'https://example.org' + imageUrl)
         assert.equal(embed.fields[0].value, 'Tower')
-        process.env.PUBLIC_ORIGIN = origin
+        delete process.env.PUBLIC_ORIGIN
       } finally {
         await fs.unlink('.' + imageUrl)
       }
@@ -708,7 +725,7 @@ async function run() {
       current.id,
     )
     const share = await (await put('/ops/share', { enabled: true })).json()
-    const boardUrl = (await app.getUrl()) + '/api/board/' + share.token
+    const boardUrl = origin + '/api/board/' + share.token
     const publicData = await (await fetch(boardUrl)).json()
     assert.ok(
       publicData.length && !JSON.stringify(publicData).includes('reportedBy'),
@@ -787,7 +804,7 @@ async function run() {
       400,
     )
     const maintain = async (jwt) =>
-      fetch((await app.getUrl()) + '/api/maintenance/backup', {
+      fetch(origin + '/api/maintenance/backup', {
         method: 'PUT',
         headers: { ...headers(jwt) },
       })
@@ -863,7 +880,7 @@ async function run() {
         (l) => l.whoKilled === 'Scheduled',
       ),
     )
-    const apiBase = (await app.getUrl()) + '/api'
+    const apiBase = origin + '/api'
     const ownerToken = (await sessions.issue(ownerIdentity)).token
     const ownerHeaders = {
       ...headers(ownerToken),
@@ -997,6 +1014,7 @@ async function run() {
     await pg.query('DROP DATABASE ' + name + ' WITH (FORCE)')
     await pg.end()
     network?.restore()
+    await proxy?.close()
     await stateFs.rm(fixture.dir,{recursive:true,force:true})
   }
 }

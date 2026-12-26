@@ -1,4 +1,4 @@
-# Migration from v5.0.2 / SCP Raid Tracker to MMO Raid Tracker 5.1.0
+# Migration from v5.0.2 / SCP Raid Tracker to MMO Raid Tracker 5.1.1
 
 Do **not** pull a new independent Git history into the former checkout,
 force-reset, or remove old Git history. Do not enable automatic update
@@ -17,8 +17,8 @@ optionally Telegram in the new wizard.
 2. Clone the new project into a distinct directory. If on the same host, use
    a different Compose project name, e.g. `export COMPOSE_PROJECT_NAME=raid-new`
    for **every** command in the new directory. Configure the same public HTTPS
-   origin in the new optional .env (and different loopback API_PORT if necessary).
-   Do not copy the old .env containing credentials.
+   domain in the reverse proxy; set a different optional API_PORT only if needed.
+   Confirm the public address in the wizard. Do not copy the old .env containing credentials.
 3. Stop the old bot with `docker compose down` in the old directory once you
    are ready to switch. Start only the new PostgreSQL and Redis:
 
@@ -63,6 +63,27 @@ new stack. New Redis credentials and a new session key invalidate old web
 sessions. New setup does not overwrite existing raid data. Do not
 automatically delete state or reuse an unrelated master key.
 
-After migrating to 5.1.0, use the standard backup/upgrade instructions for
-subsequent updates in this repository. For disaster recovery use the
-matching 5.1.0 backup, including master key.
+## Upgrade an already configured 5.1.0 installation to 5.1.1
+
+This is an in-place schema upgrade, not a fresh setup. Back up using the current
+version, preserve state/ and the pgdata volume, and keep the previous
+PUBLIC_ORIGIN and API_PORT values unchanged for the first 5.1.1 startup.
+The migration records the previously effective address (PUBLIC_ORIGIN if
+provided, otherwise localhost + API_PORT) in the completed setup_config row.
+An incomplete setup remains incomplete and must confirm its address in the wizard.
+Encrypted application credentials are not re-encrypted or changed, and the
+gateway starts normally. No one-time setup code is regenerated. Web sessions
+must be re-established because session keys now include the effective origin.
+
+```bash
+bash scripts/backup.sh --quiesce
+git pull --ff-only
+docker compose up -d --build --wait --wait-timeout 180
+```
+
+Check /api/setup/status and the exact callback URI. When the stored public address
+has been confirmed, a matching PUBLIC_ORIGIN override is no longer necessary.
+Remove it only if desired, recreate app, and verify status again. For a relocation,
+follow the [explicit override procedure](deployment.md#public-address-recovery-or-relocation).
+Never delete state/ or pgdata. For disaster recovery use the matching backup
+including master key and retain the prior origin for older 5.1.0 backups.

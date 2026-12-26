@@ -6,11 +6,12 @@ import { join } from 'node:path'
 import { Secrets, sealSecrets, unsealSecrets } from './crypto'
 import { secretFile, stateDir } from './state'
 import { protectSecret } from '../logger/redact'
+import { configuredPublicOrigin, parsePublicOrigin, publicOriginOverride, setPersistedOrigin } from '../api/auth/origin'
 
 @Injectable()
 export class SetupConfigService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(SetupConfigService.name)
-  private config?: Readonly<Secrets & { clientId: string; ownerIds: readonly string[] }>
+  private config?: Readonly<Secrets & { clientId: string; ownerIds: readonly string[]; publicOrigin: string }>
   private retry?: NodeJS.Timeout
   private inFlight = false
   private stopped = false
@@ -32,11 +33,20 @@ export class SetupConfigService implements OnApplicationBootstrap, OnApplication
     if (!row) throw new ServiceUnavailableException('Setup state unavailable')
     return !!row.is_completed
   }
+  async publicStatus() {
+    const [row] = await this.db.query('SELECT is_completed,public_origin FROM setup_config WHERE id=1')
+    if (!row) throw new ServiceUnavailableException('Setup state unavailable')
+    const override = publicOriginOverride()
+    const address = override ?? (row.is_completed ? parsePublicOrigin(row.public_origin) : undefined)
+    return { isCompleted: !!row.is_completed, publicOrigin: address?.origin ?? null,
+      callbackUrl: address?.redirect ?? null, overrideActive: !!override }
+  }
   async assertOpen() {
     if (this.completed || await this.status()) throw new GoneException('Initial setup is already complete')
   }
 
   async onApplicationBootstrap() {
+    setPersistedOrigin()
     const [row] = await this.db.query('SELECT * FROM setup_config WHERE id=1')
     if (!row) throw new Error('Setup state unavailable')
     if (row.is_completed) {
@@ -49,17 +59,20 @@ export class SetupConfigService implements OnApplicationBootstrap, OnApplication
     }
   }
 
-  async complete(clientId: string, ownerIds: string[], secrets: Secrets, authorized: () => Promise<void>) {
+  async complete(clientId: string, ownerIds: string[], secrets: Secrets, origin: string, authorized: () => Promise<void>) {
+    const confirmed = parsePublicOrigin(origin).origin
+    if (origin !== confirmed || (publicOriginOverride() && publicOriginOverride()!.origin !== confirmed))
+      throw new Error('Invalid confirmed public origin')
     const encrypted = sealSecrets(secrets)
     await this.db.transaction(async manager => {
       const [row] = await manager.query('SELECT is_completed FROM setup_config WHERE id=1 FOR UPDATE')
       if (!row || row.is_completed) throw new GoneException('Initial setup is already complete')
       await authorized()
-      await manager.query('UPDATE setup_config SET is_completed=true,encrypted_secrets=$1,client_id=$2,owner_ids=$3,completed_at=now() WHERE id=1',
-        [encrypted, clientId, ownerIds])
+      await manager.query('UPDATE setup_config SET is_completed=true,encrypted_secrets=$1,client_id=$2,owner_ids=$3,public_origin=$4,completed_at=now() WHERE id=1',
+        [encrypted, clientId, ownerIds, confirmed])
     })
     // Only the transaction winner initializes the gateway. The durable DB flag prevents replay even after a crash.
-    this.accept({encrypted_secrets: encrypted, client_id: clientId, owner_ids: ownerIds})
+    this.accept({encrypted_secrets: encrypted, client_id: clientId, owner_ids: ownerIds, public_origin: confirmed})
     this.scheduleStart()
   }
 
@@ -68,8 +81,13 @@ export class SetupConfigService implements OnApplicationBootstrap, OnApplication
     if (!/^\d{16,20}$/.test(row.client_id) || !Array.isArray(row.owner_ids) ||
         !row.owner_ids.every((id: unknown) => typeof id === 'string' && /^\d{16,20}$/.test(id)))
       throw new Error('Invalid stored setup configuration')
+    const address = parsePublicOrigin(row.public_origin)
+    if (address.origin !== row.public_origin) throw new Error('Invalid stored public origin')
     for (const v of Object.values(secrets)) protectSecret(v)
-    this.config = Object.freeze({ ...secrets, clientId: row.client_id, ownerIds: Object.freeze([...row.owner_ids]) })
+    this.config = Object.freeze({ ...secrets, clientId: row.client_id, ownerIds: Object.freeze([...row.owner_ids]), publicOrigin: address.origin })
+    setPersistedOrigin(address.origin)
+    if (publicOriginOverride() && configuredPublicOrigin()!.origin !== address.origin)
+      this.logger.warn('PUBLIC_ORIGIN override is active; stored address is unchanged')
     try {
       // Write the marker before deleting the code. Completed DB state always wins after a crash.
       const marker = join(stateDir(), 'setup-completed')

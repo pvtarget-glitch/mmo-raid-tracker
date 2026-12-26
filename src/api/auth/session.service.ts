@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { createHmac, randomBytes } from 'node:crypto'
 import { Request } from 'express'
 import { RedisCacheService } from '../../cache/redis-cache.service'
-import { sessionSecret } from './origin'
+import { publicOrigin, sessionSecret } from './origin'
 
 export const SESSION_COOKIE = 'raid_session'
 export const SESSION_TTL_SECONDS = 8 * 60 * 60
@@ -35,7 +35,7 @@ export class SessionService {
   constructor(private readonly cache: RedisCacheService) {}
 
   private key(token: string) {
-    return 'auth:session:' + createHmac('sha256', this.secret).update(token).digest('hex')
+    return 'auth:session:v2:' + createHmac('sha256', this.secret).update(publicOrigin().origin + '\0' + token).digest('hex')
   }
   token(req: Request) {
     const value = cookieValue(req, SESSION_COOKIE)

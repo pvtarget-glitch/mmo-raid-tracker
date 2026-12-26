@@ -1,13 +1,15 @@
 import { INestApplication } from '@nestjs/common'
 import { Request, Response, NextFunction } from 'express'
-import { publicOrigin } from '../api/auth/origin'
+import { configuredPublicOrigin, hostMatches, publicOriginOverride, requestOrigin } from '../api/auth/origin'
+import { SetupConfigService } from '../setup/setup-config.service'
 import { legacyBundledImage } from './profile'
 
 interface Bucket { start: number; count: number }
 const WINDOW = 60000
 const MAX_BUCKETS = 4096
 export function applyHttpSecurity(app: INestApplication, env: NodeJS.ProcessEnv = process.env) {
-  const { origin, secure } = publicOrigin(env)
+  const setupConfig = app.get(SetupConfigService)
+  const fixedAddress = () => setupConfig.completed ? configuredPublicOrigin(env) : publicOriginOverride(env)
   const buckets = new Map<string, Bucket>()
   app.getHttpAdapter().getInstance().disable('x-powered-by')
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -16,13 +18,34 @@ export function applyHttpSecurity(app: INestApplication, env: NodeJS.ProcessEnv 
     res.setHeader('X-Frame-Options', 'DENY')
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self'; font-src 'self' data:; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-    if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
+    const fixed = fixedAddress()
+    if (fixed?.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     if ((req.method === 'GET' || req.method === 'HEAD') && legacyBundledImage(req.path))
       return res.redirect(302, '/images/placeholder.svg')
     if (req.path.toLowerCase().startsWith('/api/')) {
       res.setHeader('Cache-Control', 'no-store')
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin !== origin)
+      const path = req.path.toLowerCase()
+      const mutation = !['GET','HEAD','OPTIONS'].includes(req.method)
+      const setupMutation = mutation && path.startsWith('/api/setup/')
+      const claimed = req.headers.origin
+      const statusRead = ['GET','HEAD'].includes(req.method) && ['/api/setup/status','/api/ready'].includes(path.replace(/\/$/, ''))
+      // Never derive an origin from Host, X-Forwarded-Host, Forwarded or Referer.
+      // Unconfigured first boot allows only same-origin JSON setup mutations;
+      // the controller additionally verifies or requires the origin-bound host-code session.
+      const bootstrap = setupMutation && !setupConfig.completed && !fixed
+      const valid = requestOrigin(claimed)
+      if (setupMutation && (req.method !== 'POST' || req.headers['sec-fetch-site'] !== 'same-origin' ||
+          req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json' || !valid))
         return res.status(403).json({ message: 'Invalid request origin' })
+      if ((mutation && !bootstrap && (!fixed || claimed !== fixed.origin)) ||
+          (!statusRead && claimed && fixed && claimed !== fixed.origin) ||
+          (req.method === 'OPTIONS' && claimed && (!fixed || claimed !== fixed.origin)))
+        return res.status(403).json({ message: 'Invalid request origin' })
+      // Status and health remain reachable on a mismatched host so the UI can guide the operator.
+      // All other completed API routes require the known Host, including browser GET/OAuth navigation.
+      if (setupConfig.completed && fixed && !['/api/setup/status','/api/ready'].includes(path.replace(/\/$/, '')) &&
+          !hostMatches(fixed, req.headers.host))
+        return res.status(421).json({ message: 'Open the configured public address and preserve Host at the reverse proxy' })
       if (req.method !== 'OPTIONS' && req.path !== '/api/ready') {
         // Do not trust a client-supplied X-Forwarded-For header. A reverse proxy should also rate-limit per real IP.
         const auth = req.path === '/api/auth/login' || req.path === '/api/auth/callback'
@@ -52,5 +75,5 @@ export function applyHttpSecurity(app: INestApplication, env: NodeJS.ProcessEnv 
     }
     next()
   })
-  app.enableCors({ origin, credentials: true })
+  app.enableCors({ origin: (origin, callback) => callback(null, !!origin && origin === fixedAddress()?.origin), credentials: true })
 }

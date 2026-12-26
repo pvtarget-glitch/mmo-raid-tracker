@@ -31,7 +31,7 @@ cmp uploads/bosses/123456789012345678/demo.txt <(printf 'existing fixture\n')
 # Start the real app without a .env or Discord credentials.
 docker compose up -d --wait --wait-timeout 180 app
 docker compose exec -T app node scripts/ready.cjs
-docker compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/setup/status").then(r=>r.json()).then(s=>{if(s.isCompleted)throw Error("Setup must be incomplete")})'
+docker compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/setup/status").then(r=>r.json()).then(s=>{if(s.isCompleted||s.publicOrigin!==null||s.callbackUrl!==null)throw Error("Setup must be incomplete with no forced origin")})'
 test "$(sudo stat -c '%a:%u' state)" = 700:1000
 for f in state/master-key state/setup-code state/db/db-password state/redis/redis-password; do
   test "$(sudo stat -c '%a:%u' "$f")" = 600:1000
@@ -45,7 +45,7 @@ rm "$dir/state-before.sha"
 docker compose stop app
 envelope=$(docker compose run --rm --no-deps -T app node -e 'const {sealSecrets}=require("./dist/setup/crypto");const r=require("node:crypto").randomBytes;process.stdout.write(sealSecrets({discordToken:r(32).toString("hex"),clientSecret:r(32).toString("hex")}))')
 docker compose exec -T postgres sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB" -v envelope="$1"' -- "$envelope" <<'SQL'
-UPDATE setup_config SET is_completed=true,encrypted_secrets=:'envelope',client_id='100000000000000042',completed_at=now() WHERE id=1;
+UPDATE setup_config SET is_completed=true,encrypted_secrets=:'envelope',client_id='100000000000000042',public_origin='https://raid.example.org',completed_at=now() WHERE id=1;
 SQL
 unset envelope
 
@@ -65,6 +65,7 @@ docker compose run --rm --no-deps app node -e "const fs=require('fs');if(fs.read
 restored=$(docker compose exec -T postgres sh -ec 'psql -XAtq -U "$POSTGRES_USER" "$POSTGRES_DB" -c "SELECT encrypted_secrets FROM setup_config WHERE id=1"')
 printf '%s' "$restored" | docker compose run --rm --no-deps -T app node -e 'const fs=require("fs");const result=require("./dist/setup/crypto").unsealSecrets(fs.readFileSync(0,"utf8"));if(!result.discordToken||!result.clientSecret)throw Error("Restore decryption")'
 unset restored
+[[ "$(docker compose exec -T postgres sh -ec 'psql -XAtq -U "$POSTGRES_USER" "$POSTGRES_DB" -c "SELECT public_origin FROM setup_config WHERE id=1"')" == https://raid.example.org ]]
 [[ "$(docker compose exec -T postgres sh -ec 'psql -XAtq -U "$POSTGRES_USER" "$POSTGRES_DB" -c "select value from recovery_test"')" == preserved ]]
 if bash scripts/restore.sh "$copy" --confirm-fresh; then echo 'Restore unexpectedly accepted nonempty target'; exit 1; fi
-echo 'No-env Compose first boot, private stable state, non-root upgrades, encrypted setup recovery, uploads and refusal checks passed'
+echo 'No-env Compose first boot, private stable state, non-root upgrades, encrypted setup and public origin recovery, uploads and refusal checks passed'

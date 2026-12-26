@@ -203,6 +203,13 @@ export class RedisCacheService implements OnModuleDestroy {
     try { return await this.redis.get(key) }
     catch { throw new ServiceUnavailableException('Session store unavailable') }
   }
+  // Compare-and-set without extending lifetime or recreating a revoked/expired session.
+  async updateAuthSession(key: string, previous: string, next: string) {
+    if (!this.connected) throw new ServiceUnavailableException('Session store unavailable')
+    try {
+      return (await this.redis.eval("if redis.call('GET',KEYS[1]) == ARGV[1] then redis.call('SET',KEYS[1],ARGV[2],'XX','KEEPTTL'); return 1 else return 0 end", 1, key, previous, next)) === 1
+    } catch { throw new ServiceUnavailableException('Session store unavailable') }
+  }
   async deleteAuthSession(key: string) {
     if (!this.connected) throw new ServiceUnavailableException('Session store unavailable')
     try { await this.redis.del(key) }

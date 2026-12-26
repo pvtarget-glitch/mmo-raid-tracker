@@ -1,4 +1,4 @@
-# Master key, application credentials and sessions (5.1.0)
+# Master key, application credentials and sessions (5.1.1)
 
 Version 5.1.0 no longer reads SESSION_SECRET, JWT_SECRET or Discord tokens
 from .env. The one-shot app-init creates the private master-key file using
@@ -12,7 +12,7 @@ replace master-key with a newly generated value in a completed installation.**
 Doing so would also make the existing encrypted Discord/Telegram configuration
 unreadable; startup fails closed. Normal sessions are opaque cookies keyed in
 Redis by a derived HMAC, expire after eight hours, and can be individually revoked
-by logout. Pre-5.1.0 sessions are invalid.
+by logout. Pre-5.1.1 sessions are invalid. Dashboard sessions are HMAC-bound to the effective public origin; login again after changing the operator override.
 
 If the master key is missing or corrupted, stop the app and restore its matching
 private backup using the documented fresh recovery procedure. Do not regenerate

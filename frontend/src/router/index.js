@@ -138,13 +138,15 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
   // Ask the server instead of trusting browser storage or a stale authentication state.
-  let completed
+  let completed, addressMismatch=false
   try {
     const response=await fetch('/api/setup/status',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)})
     if(!response.ok)throw Error()
-    completed=(await response.json()).isCompleted
+    const status=await response.json()
+    completed=status.isCompleted
+    addressMismatch=!!status.publicOrigin && status.publicOrigin!==window.location.origin
   } catch { completed=false }
-  if(completed!==true){
+  if(completed!==true || addressMismatch){
     authStore.clear()
     if(to.name!=='setup')return {name:'setup'}
     return true
