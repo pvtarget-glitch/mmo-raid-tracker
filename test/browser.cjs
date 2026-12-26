@@ -13,7 +13,7 @@ const palette = {
 
 async function selectTheme(page, theme) {
   await page.getByTestId('theme-select').selectOption(theme)
-  await page.waitForFunction(t => document.documentElement.dataset.theme === t && localStorage.getItem('theme') === t, theme)
+  await page.waitForFunction(({t,root}) => document.documentElement.dataset.theme === t && localStorage.getItem('theme') === t && getComputedStyle(document.body).backgroundColor === root, {t:theme,root:palette[theme].root})
   const actual = await page.evaluate(() => {
     const css = getComputedStyle(document.documentElement)
     const tools = document.querySelector('.appearance-tools')
