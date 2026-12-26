@@ -178,7 +178,7 @@ exports.runBrowser=async ({origin,guildId,ownerToken})=>{
           await page.getByRole('button',{name:language==='ru'?'ИЗМЕНИТЬ ПРОФИЛЬ':'EDIT PROFILE',exact:true}).click()
           await page.locator('[role="dialog"]').waitFor()
           // The modal overlays the fixed theme controls rather than being obscured.
-          assert.ok(await page.evaluate(()=>Number(getComputedStyle(document.querySelector('.modal-overlay')).zIndex)>Number(getComputedStyle(document.querySelector('.appearance-tools')).zIndex)))
+          assert.ok(await page.evaluate(()=>Number(getComputedStyle(document.querySelector('.modal-overlay')).zIndex)>Number(getComputedStyle(document.querySelector('.appearance-footer')).zIndex)))
           await audit(page,language+' profile modal '+theme)
           await page.locator('[role="dialog"] input[type=file]').setInputFiles({name:'demo.png',mimeType:'image/png',buffer:image})
           await page.locator('[role="dialog"] img[src^="blob:"]').waitFor()
