@@ -31,7 +31,7 @@ assert.ok(fs.existsSync('frontend/src/views/SetupWizardView.vue'))
 assert.ok(read('scripts/maintenance.sh').includes('pvtarget-glitch/mmo-raid-tracker.git'))
 assert.ok(!read('scripts/maintenance.sh').includes('pvtarget-glitch/SCP-RAID-TRACKER.git'))
 assert.deepEqual(fs.readdirSync('src/images'), ['placeholder.svg'])
-for (const name of ['clean-dark-dashboard.webp', 'clean-light-live.webp', 'brutal-schedule.webp']) {
+for (const name of ['clean-dark-dashboard.webp', 'clean-light-live.webp', 'brutal-schedule.webp', 'setup-wizard.webp']) {
   const relative = 'docs/screenshots/' + name
   const image = fs.readFileSync(relative)
   assert.equal(image.toString('ascii', 0, 4), 'RIFF')
