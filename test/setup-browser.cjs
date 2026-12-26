@@ -32,7 +32,11 @@ exports.run=async ({origin,backend,f,network})=>{
     const context=await browser.newContext({viewport:{width:375,height:812},locale:'ru-RU',reducedMotion:'reduce',ignoreHTTPSErrors:true})
     const page=await context.newPage()
     const errors=[]
-    page.on('pageerror',()=>errors.push('pageerror'))
+    page.on('pageerror',error=>{
+      let message=String(error.message||error.name)
+      for(const value of [f.code,f.discordToken,f.clientSecret,f.telegramToken,f.telegramChatId])message=message.split(value).join('[redacted]')
+      errors.push(message.slice(0,200))
+    })
     await page.goto(backend+'/#/guild/'+String(10n**17n)+'/live')
     await page.waitForURL('**/#/setup')
     await page.locator('#setup-code').waitFor()

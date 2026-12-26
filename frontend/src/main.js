@@ -20,4 +20,7 @@ app.use(router)
 app.mount('#app')
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
-  navigator.serviceWorker.register('/sw.js')
+  navigator.serviceWorker.register('/sw.js').catch(() => {
+    // Optional offline/notification support must not crash the dashboard on a proxy or certificate issue.
+    console.warn('Service worker registration unavailable')
+  })
