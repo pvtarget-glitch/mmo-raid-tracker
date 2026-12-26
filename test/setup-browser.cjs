@@ -16,6 +16,13 @@ exports.run=async ({origin,backend,f,network})=>{
       await screen.locator('#setup-code').fill(f.code)
       await screen.getByRole('button',{name:'Verify host'}).click()
       await screen.locator('#setup-public-origin').fill('https://raid.example.org')
+      for(const theme of ['clean-dark','clean-light','brutal']){
+        await screen.getByTestId('theme-select').selectOption(theme)
+        await screen.waitForFunction(t=>document.documentElement.dataset.theme===t,theme)
+        assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('.app-content').scrollWidth<=document.querySelector('.app-content').clientWidth+1))
+      }
+      await screen.getByTestId('theme-select').selectOption('clean-dark')
+      await screen.waitForFunction(()=>document.documentElement.dataset.theme==='clean-dark')
       await screen.evaluate(()=>document.fonts.ready)
       assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await fs.mkdir(process.env.RAID_CAPTURE_DIR,{recursive:true})
@@ -40,6 +47,16 @@ exports.run=async ({origin,backend,f,network})=>{
     await page.locator('#setup-code').fill(f.code)
     await page.getByRole('button',{name:'Verify host'}).click()
     assert.equal(await page.locator('#setup-public-origin').inputValue(),backend)
+    for(const theme of ['clean-dark','clean-light','brutal']){
+      await page.getByTestId('theme-select').selectOption(theme)
+      await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('.app-content').scrollWidth<=document.querySelector('.app-content').clientWidth+1))
+    }
+    await page.getByTestId('theme-select').selectOption('clean-dark')
+    await page.locator('.locale').click()
+    await page.getByLabel('Публичный адрес сервера').waitFor()
+    await page.locator('.locale').click()
+    await page.getByLabel('Public server address').waitFor()
     await page.locator('#setup-public-origin').fill(origin)
     await page.getByRole('button',{name:'Confirm address'}).click()
     await page.getByTestId('origin-navigation').waitFor()

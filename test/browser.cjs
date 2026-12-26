@@ -162,7 +162,7 @@ exports.runBrowser=async ({origin,guildId,ownerToken})=>{
         const state=new URL(login.headers().location).searchParams.get('state')
         const cb=await context.request.get(origin+'/api/auth/callback?state='+state+'&code=fixture',{maxRedirects:0})
         assert.equal(cb.status(),302)
-        assert.ok((await context.cookies()).find(c=>c.name==='raid_session'&&c.httpOnly))
+        assert.ok((await context.cookies()).find(c=>c.name==='raid_session'&&c.httpOnly&&c.secure))
         await page.goto(cb.headers().location)
         await page.locator('.guild-grid').waitFor()
         assert.equal(await page.evaluate(()=>localStorage.getItem('scp_jwt')),null)

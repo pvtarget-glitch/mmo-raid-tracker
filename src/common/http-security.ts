@@ -48,7 +48,7 @@ export function applyHttpSecurity(app: INestApplication, env: NodeJS.ProcessEnv 
         return res.status(421).json({ message: 'Open the configured public address and preserve Host at the reverse proxy' })
       if (req.method !== 'OPTIONS' && req.path !== '/api/ready') {
         // Do not trust a client-supplied X-Forwarded-For header. A reverse proxy should also rate-limit per real IP.
-        const auth = req.path === '/api/auth/login' || req.path === '/api/auth/callback'
+        const auth = ['/api/auth/login','/api/auth/callback'].includes(path.replace(/\/$/, ''))
         const setupHost = req.path.toLowerCase().replace(/\/$/, '') === '/api/setup/verify-host'
         const setup = req.path.toLowerCase().startsWith('/api/setup/') && req.method !== 'GET'
         const image = req.method === 'POST' && /\/bosses\/[^/]+\/image$/.test(req.path)
@@ -75,5 +75,5 @@ export function applyHttpSecurity(app: INestApplication, env: NodeJS.ProcessEnv 
     }
     next()
   })
-  app.enableCors({ origin: (origin, callback) => callback(null, !!origin && origin === fixedAddress()?.origin), credentials: true })
+  app.enableCors({ origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => callback(null, !!origin && origin === fixedAddress()?.origin), credentials: true })
 }

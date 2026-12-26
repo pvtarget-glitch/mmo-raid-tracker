@@ -102,6 +102,9 @@ async function run() {
     for(let i=0;i<7;i++)assert.equal((await hostProbe()).status,410)
     assert.equal((await hostProbe()).status,429)
     console.log('Restart loaded encrypted configuration, refused setup replay, rate-limited host attempts and started gateway once')
+    const oldOriginSession=await app.get(SessionService).issue({sub:fixture.ownerId,username:'Origin fixture',avatar:null,isBotOwner:true,guilds:[]})
+    const oldOriginRequest={headers:{cookie:SESSION_COOKIE+'='+oldOriginSession.token}}
+    assert.equal((await app.get(SessionService).read(oldOriginRequest)).sub,fixture.ownerId)
     // Test the explicit override on a real restart; the database origin is never overwritten.
     await app.close(); app=undefined
     const override='https://recovery.example.invalid'
@@ -111,10 +114,12 @@ async function run() {
     const overrideLogin=await fetch(origin+'/api/auth/login',{redirect:'manual',headers:{Host:new URL(override).host}})
     assert.equal(new URL(overrideLogin.headers.get('location')).searchParams.get('redirect_uri'),override+'/api/auth/callback')
     assert.equal((await app.get(DataSource).query('SELECT public_origin FROM setup_config WHERE id=1'))[0].public_origin,origin)
+    await assert.rejects(app.get(SessionService).read(oldOriginRequest),error=>error.getStatus()===401)
     await app.close(); app=undefined
     delete process.env.PUBLIC_ORIGIN
     app=await launch()
     assert.equal((await fetch(origin+'/api/setup/status').then(r=>r.json())).publicOrigin,origin)
+    await app.get(SessionService).revoke(oldOriginRequest)
     console.log('Stored origin persisted across restart and emergency override; removal restored the confirmed origin')
     const ds = app.get(DataSource)
     await setupTest.runOriginMigrationChecks(ds,origin)
