@@ -32,15 +32,15 @@ cmp uploads/bosses/123456789012345678/demo.txt <(printf 'existing fixture\n')
 docker compose up -d --wait --wait-timeout 180 app
 docker compose exec -T app node scripts/ready.cjs
 docker compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/setup/status").then(r=>r.json()).then(s=>{if(s.isCompleted)throw Error("Setup must be incomplete")})'
-sudo test "$(sudo stat -c '%a:%u' state)" = 700:1000
+test "$(sudo stat -c '%a:%u' state)" = 700:1000
 for f in state/master-key state/setup-code state/db/db-password state/redis/redis-password; do
   test "$(sudo stat -c '%a:%u' "$f")" = 600:1000
 done
 # All infrastructure secrets must survive re-running app-init.
-sudo sha256sum state/master-key state/setup-code state/db/db-password state/redis/redis-password > /tmp/raid-fixture-state-${GITHUB_RUN_ID:-$}
+sudo sha256sum state/master-key state/setup-code state/db/db-password state/redis/redis-password > "$dir/state-before.sha"
 docker compose run --rm --no-deps app-init
-sudo sha256sum -c /tmp/raid-fixture-state-${GITHUB_RUN_ID:-$} >/dev/null
-rm /tmp/raid-fixture-state-${GITHUB_RUN_ID:-$}
+sudo sha256sum -c "$dir/state-before.sha" >/dev/null
+rm "$dir/state-before.sha"
 # Insert only a synthetic encrypted setup row (no real gateway token).
 docker compose stop app
 envelope=$(docker compose run --rm --no-deps -T app node -e 'const {sealSecrets}=require("./dist/setup/crypto");const r=require("node:crypto").randomBytes;process.stdout.write(sealSecrets({discordToken:r(32).toString("hex"),clientSecret:r(32).toString("hex")}))')

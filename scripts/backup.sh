@@ -28,7 +28,7 @@ esac
 docker compose exec -T postgres sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$dir/db.dump"
 docker compose exec -T postgres pg_restore -l < "$dir/db.dump" >/dev/null
 # A matching master key is required to decrypt setup_config. Stream it only to the private backup file.
-docker compose run --rm --no-deps -T app node -e 'const fs=require("node:fs");const key=fs.readFileSync("/app/state/master-key","utf8").trim();if(!/^[a-f0-9]{64}$/.test(key))process.exit(1);process.stdout.write(key+"\n")' > "$dir/master-key"
+docker compose run --rm --no-deps -T app node -e 'const key=require("./dist/setup/state").secretFile("master");process.stdout.write(key+"\n")' > "$dir/master-key"
 chmod 600 "$dir/master-key"
 tar -czf "$dir/uploads.tar.gz" uploads
 git rev-parse HEAD > "$dir/revision" 2>/dev/null || echo archive-install > "$dir/revision"

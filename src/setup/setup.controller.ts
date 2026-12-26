@@ -58,10 +58,11 @@ export class SetupController {
   async host(@Body() input: unknown, @Req() req: Request, @Res({passthrough: true}) res: Response) {
     await this.setup.assertOpen()
     const body = object(input, ['code'])
-    const code = typeof body.code === 'string' && /^[a-f0-9]{64}$/.test(body.code) ? Buffer.from(body.code, 'hex') : Buffer.alloc(32)
+    const valid = typeof body.code === 'string' && /^[a-f0-9]{64}$/.test(body.code)
+    const code = valid ? Buffer.from(body.code as string, 'hex') : Buffer.alloc(32)
     let correct = false
     try { correct = timingSafeEqual(code, Buffer.from(secretFile('code'), 'hex')) } catch {}
-    if (!correct) throw new UnauthorizedException('Invalid setup code')
+    if (!valid || !correct) throw new UnauthorizedException('Invalid setup code')
     const previous = cookieValue(req, COOKIE)
     if (previous && /^[A-Za-z0-9_-]{43}$/.test(previous)) await this.cache.deleteAuthSession(this.key(previous))
     const token = randomBytes(32).toString('base64url')

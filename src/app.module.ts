@@ -91,7 +91,6 @@ import { TelegramModule } from './telegram/telegram.module'
     // ─── Necord (Discord) ──────────────────────────────
     DeferredNecordModule.forRoot({
         token: '',
-        retryLimit: 5,
         intents: [
           IntentsBitField.Flags.Guilds,
           IntentsBitField.Flags.GuildMembers,

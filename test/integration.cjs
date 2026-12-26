@@ -95,7 +95,11 @@ async function run() {
     assert.equal(loginCalls,2)
     assert.equal(await fetch(origin+'/api/setup/status').then(r=>r.json()).then(x=>x.isCompleted),true)
     assert.equal((await fetch(origin+'/api/setup/verify-host',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:fixture.code})})).status,410)
-    console.log('Restart loaded the encrypted configuration, refused setup replay and started the gateway once')
+    // Even the completed host-code endpoint is rate-limited; the status route remains available.
+    const hostProbe=()=>fetch(origin+'/api/setup/verify-host',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:fixture.code})})
+    for(let i=0;i<7;i++)assert.equal((await hostProbe()).status,410)
+    assert.equal((await hostProbe()).status,429)
+    console.log('Restart loaded encrypted configuration, refused setup replay, rate-limited host attempts and started gateway once')
     const ds = app.get(DataSource)
     assert.equal(
       (await ds.query('select drop_result from kill_logs'))[0].drop_result,

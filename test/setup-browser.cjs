@@ -1,8 +1,24 @@
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
+const fs=require('node:fs/promises')
+const path=require('node:path')
+const mod=require('sharp'),sharp=mod.default||mod
 exports.run=async ({origin,f,network})=>{
   const browser=await chromium.launch({headless:true,args:['--no-sandbox']})
   try{
+    if(process.env.RAID_CAPTURE_DIR){
+      const desktop=await browser.newContext({viewport:{width:1440,height:900},locale:'en-US',reducedMotion:'reduce'})
+      const screen=await desktop.newPage()
+      await screen.goto(origin+'/#/setup')
+      await screen.locator('#setup-code').waitFor()
+      assert.equal(await screen.locator('#setup-code').inputValue(),'')
+      await screen.getByRole('heading',{name:'Initial setup'}).waitFor()
+      await screen.evaluate(()=>document.fonts.ready)
+      assert.ok(await screen.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await fs.mkdir(process.env.RAID_CAPTURE_DIR,{recursive:true})
+      await sharp(await screen.screenshot()).webp({quality:90}).toFile(path.join(process.env.RAID_CAPTURE_DIR,'setup-wizard.webp'))
+      await desktop.close()
+    }
     const context=await browser.newContext({viewport:{width:375,height:812},locale:'ru-RU',reducedMotion:'reduce'})
     const page=await context.newPage()
     const errors=[]
