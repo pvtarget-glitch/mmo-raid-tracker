@@ -29,7 +29,7 @@ defineEmits(['click'])
 
 <style scoped>
 .brutal-btn {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.08em;
@@ -41,17 +41,17 @@ defineEmits(['click'])
 	gap: 8px;
 	position: relative;
 	transition: all 0.1s ease;
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0 var(--black);
+	box-shadow: var(--shadow-card);
 }
 
 .brutal-btn:hover:not(:disabled) {
-	transform: translate(-2px, -2px);
-	box-shadow: 8px 8px 0 var(--black);
+	transform: var(--hover-transform);
+	box-shadow: var(--shadow-hover);
 }
 
 .brutal-btn:active:not(:disabled) {
-	transform: translate(3px, 3px);
-	box-shadow: 0 0 0 var(--black);
+	transform: var(--active-transform);
+	box-shadow: var(--shadow-active);
 }
 
 .brutal-btn:disabled {
@@ -61,19 +61,19 @@ defineEmits(['click'])
 
 /* VARIANTS */
 .brutal-btn--primary {
-	background: var(--yellow);
-	color: var(--black);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 	border-color: var(--yellow);
 }
 
 .brutal-btn--primary:hover:not(:disabled) {
-	background: var(--white);
-	color: var(--black);
+	background: var(--bg-elevated);
+	color: var(--text-primary);
 }
 
 .brutal-btn--danger {
-	background: var(--red);
-	color: var(--white);
+	background: var(--danger-fill);
+	color: var(--on-danger);
 	border-color: var(--red);
 }
 
@@ -92,14 +92,14 @@ defineEmits(['click'])
 }
 
 .brutal-btn--green {
-	background: var(--green);
-	color: var(--black);
+	background: var(--success-fill);
+	color: var(--on-success);
 	border-color: var(--green);
 }
 
 .brutal-btn--blurple {
 	background: var(--discord-blurple);
-	color: var(--white);
+	color: var(--on-blurple);
 	border-color: var(--discord-blurple);
 }
 
@@ -123,4 +123,9 @@ defineEmits(['click'])
 .btn-loader {
 	animation: blink 0.8s step-end infinite;
 }
+.brutal-btn { border-radius: var(--radius); max-width: 100%; overflow-wrap: anywhere; }
+.brutal-btn--danger { border-color: var(--danger-fill); }
+.brutal-btn--green { border-color: var(--success-fill); }
+.brutal-btn--primary { border-color: var(--accent-fill); }
+:root:not([data-theme='brutal']) .brutal-btn { letter-spacing: .01em; text-transform: none; }
 </style>

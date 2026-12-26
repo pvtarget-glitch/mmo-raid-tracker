@@ -23,7 +23,7 @@ defineProps({
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px rgba(255, 255, 0, 0.15);
+	box-shadow: var(--shadow-card);
 }
 
 .ab-icon {
@@ -43,4 +43,6 @@ defineProps({
 	text-transform: uppercase;
 	letter-spacing: 0.08em;
 }
+.admin-bar { border-radius: var(--radius); min-width: 0; }
+.ab-text { overflow-wrap: anywhere; }
 </style>

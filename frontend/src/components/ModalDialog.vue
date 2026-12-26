@@ -46,7 +46,7 @@ defineEmits(['close'])
 	width: 100%;
 	background: var(--bg-surface);
 	border: var(--border-w) solid var(--yellow);
-	box-shadow: 10px 10px 0 rgba(255, 255, 0, 0.2);
+	box-shadow: var(--shadow-hover);
 }
 
 .modal__header {
@@ -71,7 +71,7 @@ defineEmits(['close'])
 	background: transparent;
 	color: var(--yellow);
 	font-size: 1rem;
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-weight: 700;
 	cursor: pointer;
 	display: flex;
@@ -80,8 +80,8 @@ defineEmits(['close'])
 }
 
 .modal__close:hover {
-	background: var(--yellow);
-	color: var(--black);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 }
 
 .modal__body {
@@ -115,4 +115,7 @@ defineEmits(['close'])
 .modal-leave-to {
 	opacity: 0;
 }
+.modal { border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-hover); }
+.modal__close { flex-shrink: 0; border-radius: var(--radius); }
+@media(max-width: 480px) { .modal-overlay {padding: 12px;} .modal__header,.modal__body,.modal__footer {padding:12px;} }
 </style>

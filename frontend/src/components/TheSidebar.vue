@@ -155,9 +155,9 @@ const navItems = computed(() => [
 }
 
 .nav-item.active {
-	color: var(--black);
-	background: var(--yellow);
-	border-left-color: var(--black);
+	color: var(--on-accent);
+	background: var(--accent-fill);
+	border-left-color: var(--on-accent);
 }
 
 .nav-icon {
@@ -180,5 +180,8 @@ const navItems = computed(() => [
 	letter-spacing: 0.1em;
 }
 
-@media(max-width:768px){.sidebar{position:static;width:100%;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--border-color)}.sidebar__guild{padding:8px 12px}.sidebar__nav{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;white-space:nowrap;gap:4px;padding:4px 8px;max-width:100%}.nav-item{flex:none;padding:8px;gap:5px;border-left:0;border-bottom:2px solid transparent}.nav-item.active{border-bottom-color:var(--black)}.sidebar__bottom{display:none}}
+@media(max-width:768px){.sidebar{position:static;width:100%;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--border-color)}.sidebar__guild{padding:8px 12px}.sidebar__nav{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;white-space:nowrap;gap:4px;padding:4px 8px;max-width:100%}.nav-item{flex:none;padding:8px;gap:5px;border-left:0;border-bottom:2px solid transparent}.nav-item.active{border-bottom-color:var(--on-accent)}.sidebar__bottom{display:none}}
+.guild-name { overflow-wrap: anywhere; }
+:root:not([data-theme='brutal']) .nav-item { border-radius: var(--radius); margin: 3px 8px; }
+:root:not([data-theme='brutal']) .sidebar { background:var(--bg-surface); }
 </style>

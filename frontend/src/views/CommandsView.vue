@@ -227,7 +227,7 @@ onMounted(() => {
 
 .guild-selector:focus {
 	outline: none;
-	box-shadow: 0 0 0 3px rgba(255, 255, 0, 0.3);
+	outline: 2px solid var(--focus-ring);
 }
 
 .filters {
@@ -256,12 +256,12 @@ onMounted(() => {
 }
 
 .filter-btn:hover {
-	background: rgba(255, 255, 0, 0.1);
+	background: var(--warning-tint);
 }
 
 .filter-btn.active {
-	background: var(--yellow);
-	color: var(--bg-root);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 }
 
 .empty-state-box {
@@ -269,7 +269,7 @@ onMounted(() => {
 	text-align: center;
 	background: var(--bg-surface);
 	border: var(--border-w) solid var(--yellow);
-	box-shadow: 6px 6px 0 rgba(255, 255, 0, 0.3);
+	box-shadow: var(--shadow-card);
 }
 
 .empty-text {
@@ -281,7 +281,7 @@ onMounted(() => {
 .commands-list {
 	background: var(--bg-surface);
 	border: var(--border-w) solid var(--yellow);
-	box-shadow: 6px 6px 0 rgba(255, 255, 0, 0.3);
+	box-shadow: var(--shadow-card);
 }
 
 .commands-table {
@@ -299,7 +299,7 @@ onMounted(() => {
 }
 
 .table-header {
-	background: rgba(255, 255, 0, 0.1);
+	background: var(--warning-tint);
 	border-bottom: var(--border-w) solid var(--yellow);
 	font-size: 0.7rem;
 	font-weight: 700;
@@ -308,7 +308,7 @@ onMounted(() => {
 }
 
 .table-row {
-	border-bottom: 1px solid rgba(255, 255, 0, 0.2);
+	border-bottom: 1px solid var(--border-color);
 }
 
 .table-row:last-child {
@@ -316,7 +316,7 @@ onMounted(() => {
 }
 
 .table-row:hover {
-	background: rgba(255, 255, 0, 0.05);
+	background: var(--warning-tint);
 }
 
 .command-name {
@@ -340,25 +340,25 @@ onMounted(() => {
 .badge-raid {
 	color: var(--red);
 	border-color: var(--red);
-	background: rgba(255, 0, 0, 0.1);
+	background: var(--error-tint);
 }
 
 .badge-custom {
 	color: var(--cyan);
 	border-color: var(--cyan);
-	background: rgba(0, 255, 255, 0.1);
+	background: var(--info-tint);
 }
 
 .badge-settings {
 	color: var(--green);
 	border-color: var(--green);
-	background: rgba(0, 255, 0, 0.1);
+	background: var(--success-tint);
 }
 
 .badge-audit {
 	color: var(--yellow);
 	border-color: var(--yellow);
-	background: rgba(255, 255, 0, 0.1);
+	background: var(--warning-tint);
 }
 
 .col-description {
@@ -388,8 +388,8 @@ onMounted(() => {
 }
 
 .toggle-btn.enabled {
-	background: var(--green);
-	color: var(--bg-root);
+	background: var(--success-fill);
+	color: var(--on-success);
 	border-color: var(--green);
 }
 
@@ -399,8 +399,8 @@ onMounted(() => {
 }
 
 .toggle-btn.disabled {
-	background: var(--red);
-	color: var(--bg-root);
+	background: var(--danger-fill);
+	color: var(--on-danger);
 	border-color: var(--red);
 }
 
@@ -481,4 +481,10 @@ onMounted(() => {
 		color: var(--yellow);
 	}
 }
+.filters,.guild-selector,.empty-state-box,.commands-list,.command-name,.category-badge { border-radius:var(--radius); }
+.commands-view,.table-row,.col-description { min-width: 0; overflow-wrap:anywhere; }
+.filters { max-width:100%;flex-wrap:wrap; }
+.toggle-btn.enabled {border-color:var(--success-fill)}
+.toggle-btn.disabled {border-color:var(--danger-fill)}
+@media(max-width:480px){.filter-btn{padding:.45rem .65rem}.guild-selector{min-width:0}.commands-view{padding:12px}}
 </style>

@@ -88,6 +88,7 @@
 
 <script setup>
 import {t} from '../locale'
+import { themeColors } from '../theme'
 import { computed, onMounted, onUnmounted } from 'vue'
 import Chart from '../components/Chart.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -108,6 +109,7 @@ const hasData = computed(() => statsStore.hasData)
 const overview = computed(() => statsStore.overview || {})
 const currentPeriod = computed(() => statsStore.currentPeriod)
 
+const chartPalette = computed(themeColors)
 const killsChartData = computed(() => {
 	if (!statsStore.chartData) return { labels: [], datasets: [] }
 
@@ -117,8 +119,8 @@ const killsChartData = computed(() => {
 			{
 				label: t('Kills'),
 				data: statsStore.chartData.killsByDay,
-				backgroundColor: '#ffff00',
-				borderColor: '#ffff00',
+				backgroundColor: chartPalette.value.series,
+				borderColor: chartPalette.value.series,
 				borderWidth: 2,
 			},
 		],
@@ -134,8 +136,8 @@ const bossesChartData = computed(() => {
 			{
 				label: t('Active Bosses'),
 				data: statsStore.chartData.activeBosses,
-				backgroundColor: 'rgba(255, 255, 0, 0.2)',
-				borderColor: '#ffff00',
+				backgroundColor: chartPalette.value.fill,
+				borderColor: chartPalette.value.series,
 				borderWidth: 3,
 				fill: true,
 				tension: 0.3,
@@ -194,7 +196,7 @@ onUnmounted(() => {
 	background: transparent;
 	color: var(--text-primary);
 	border: none;
-	font-family: 'Space Mono', monospace;
+	font-family: var(--font-ui);
 	font-size: 0.9rem;
 	font-weight: 600;
 	cursor: pointer;
@@ -206,12 +208,12 @@ onUnmounted(() => {
 }
 
 .period-btn:hover {
-	background: rgba(255, 255, 0, 0.1);
+	background: var(--warning-tint);
 }
 
 .period-btn.active {
-	background: var(--yellow);
-	color: var(--bg-root);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 }
 
 .dashboard-content {
@@ -222,13 +224,13 @@ onUnmounted(() => {
 
 .stats-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%,250px), 1fr));
 	gap: 1.5rem;
 }
 
 .charts-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%,480px), 1fr));
 	gap: 1.5rem;
 }
 
@@ -236,7 +238,7 @@ onUnmounted(() => {
 	background: var(--bg-surface);
 	border: var(--border-w) solid var(--yellow);
 	padding: 1.5rem;
-	box-shadow: 6px 6px 0 rgba(255, 255, 0, 0.3);
+	box-shadow: var(--shadow-card);
 	height: 400px;
 	display: flex;
 	flex-direction: column;
@@ -268,11 +270,15 @@ onUnmounted(() => {
 	}
 
 	.stats-grid {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0,1fr);
 	}
 
 	.charts-grid {
 		grid-template-columns: 1fr;
 	}
 }
+.dashboard-view,.dashboard-content,.chart-card { min-width:0; }
+.period-toggle,.chart-card { border-radius: var(--radius); }
+.period-toggle { max-width:100%; flex-wrap:wrap; }
+@media(max-width:480px){.chart-card{height:320px;padding:12px}.period-btn{padding:.45rem .7rem}.dashboard-view{padding:12px}}
 </style>

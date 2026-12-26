@@ -224,7 +224,7 @@ function badgeColor(type) {
 	gap: 10px;
 	padding: 8px 10px;
 	cursor: pointer;
-	border-radius: 0;
+	border-radius: var(--radius);
 	transition: background 0.1s;
 }
 
@@ -244,4 +244,5 @@ function badgeColor(type) {
 	white-space: nowrap;
 	color: var(--text-secondary);
 }
+@media(max-width:480px){.admin-notify-page{padding:12px}.notify-toolbar{flex-wrap:wrap}.notif-message{max-width:100%}}
 </style>

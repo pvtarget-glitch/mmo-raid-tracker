@@ -34,13 +34,13 @@ const formattedValue = computed(() => {
 	background: var(--bg-surface);
 	position: relative;
 	overflow: hidden;
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0 var(--black);
+	box-shadow: var(--shadow-card);
 	transition: all 0.15s ease;
 }
 
 .stat-card:hover {
-	transform: translate(-3px, -3px);
-	box-shadow: 9px 9px 0 var(--black);
+	transform: var(--hover-transform);
+	box-shadow: var(--shadow-hover);
 }
 
 .stat-card__header {
@@ -96,10 +96,10 @@ const formattedValue = computed(() => {
 	color: var(--green);
 }
 .stat-card--blue .stat-card__decoration {
-	background: var(--discord-blurple);
+	background: var(--blue);
 }
 .stat-card--blue .stat-card__value {
-	color: var(--discord-blurple);
+	color: var(--blue);
 }
 .stat-card--cyan .stat-card__decoration {
 	background: var(--cyan);
@@ -107,4 +107,6 @@ const formattedValue = computed(() => {
 .stat-card--cyan .stat-card__value {
 	color: var(--cyan);
 }
+.stat-card { min-width: 0; border-radius: var(--radius); }
+.stat-card__value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 </style>

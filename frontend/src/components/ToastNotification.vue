@@ -19,23 +19,23 @@ const toast = useToastStore()
 	right: 20px;
 	z-index: 9999;
 	padding: 12px 20px;
-	background: var(--yellow);
-	color: var(--black);
-	font-family: var(--font-mono);
+	background: var(--accent-fill);
+	color: var(--on-accent);
+	font-family: var(--font-ui);
 	font-weight: 700;
 	font-size: 0.8rem;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	border: var(--border-w) solid var(--black);
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--black);
+	box-shadow: var(--shadow-card);
 	animation: slideIn 0.3s ease;
 }
 
 .toast--error {
-	background: var(--red);
-	color: var(--white);
-	border-color: var(--red);
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px rgba(255, 0, 0, 0.4);
+	background: var(--danger-fill);
+	color: var(--on-danger);
+	border-color: var(--danger-fill);
+	box-shadow: var(--shadow-card);
 }
 
 .toast-enter-active {
@@ -52,4 +52,5 @@ const toast = useToastStore()
 	opacity: 0;
 	transform: translateY(-10px);
 }
+.toast { max-width: calc(100vw - 32px); right: 16px; border-radius: var(--radius); overflow-wrap: anywhere; }
 </style>

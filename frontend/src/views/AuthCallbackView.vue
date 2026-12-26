@@ -27,7 +27,7 @@ onMounted(async () => {
 }
 
 .loader-text {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-size: 1.2rem;
 	font-weight: 700;
 	color: var(--yellow);

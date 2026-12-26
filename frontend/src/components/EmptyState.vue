@@ -22,7 +22,7 @@ defineProps({
 	font-size: 1.5rem;
 	margin-bottom: 8px;
 	color: var(--text-muted);
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-weight: 700;
 }
 

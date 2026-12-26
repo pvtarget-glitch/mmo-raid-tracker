@@ -19,7 +19,7 @@ defineProps({
 }
 
 .loading-text {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-size: 1rem;
 	font-weight: 700;
 	color: var(--yellow);

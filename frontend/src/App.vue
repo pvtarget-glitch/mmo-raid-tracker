@@ -1,10 +1,18 @@
 <template>
 	<div class="app">
 		<!-- SCANLINE EFFECT -->
-		<div class="scanline"></div>
+		<div v-if="theme==='brutal'" class="scanline" aria-hidden="true"></div>
 
 		<!-- TOAST -->
-		<ToastNotification /><button class="locale" @click="language=language==='ru'?'en':'ru'">{{language==='ru'?'EN':'RU'}}</button>
+		<ToastNotification />
+        <div class="appearance-tools" :aria-label="$t('Appearance')">
+          <select class="theme-select" data-testid="theme-select" :value="theme" :aria-label="$t('Theme')" :title="$t('Theme')" @change="setTheme($event.target.value)">
+            <option value="clean-dark">{{ $t('Clean Dark') }}</option>
+            <option value="clean-light">{{ $t('Clean Light') }}</option>
+            <option value="brutal">{{ $t('Brutal') }}</option>
+          </select>
+          <button type="button" class="locale" :aria-label="$t('Switch language')" :title="$t('Switch language')" @click="language=language==='ru'?'en':'ru'">{{language==='ru'?'EN':'RU'}}</button>
+        </div>
 
 		<!-- HEADER (only when logged in) -->
 		<TheHeader v-if="authStore.isLoggedIn" />
@@ -20,6 +28,7 @@
 
 <script setup>
 import {language,t} from './locale'
+import { theme, setTheme } from './theme'
 import {watchEffect} from 'vue'
 import {useRoute} from 'vue-router'
 const route=useRoute()
@@ -32,10 +41,42 @@ const authStore = useAuthStore()
 </script>
 
 <style scoped>
-.locale{position:fixed;bottom:12px;right:12px;z-index:1000;cursor:pointer;background:#18181c;color:white;border:1px solid #bbb;padding:.6rem}
+.appearance-tools {
+	position: fixed;
+	bottom: max(12px, env(safe-area-inset-bottom));
+	right: max(12px, env(safe-area-inset-right));
+	z-index: 90;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	max-width: calc(100vw - 24px);
+	padding: 4px;
+	border: var(--border-w) solid var(--border-accent);
+	border-radius: var(--radius);
+	background: var(--bg-surface);
+	box-shadow: var(--shadow-card);
+}
+.theme-select,.locale {
+	height: 36px;
+	font-family: var(--font-ui);
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--text-primary);
+	background-color: var(--bg-elevated);
+	border: 1px solid var(--border-accent);
+	border-radius: var(--radius);
+}
+.theme-select { width: 146px; max-width: 46vw; padding: 5px 26px 5px 8px; background-position: right 8px center; }
+.locale { flex-shrink: 0; min-width: 42px; padding: 5px 8px; cursor: pointer; }
+.locale:hover { background: var(--bg-hover); }
+@media (max-width: 380px) {
+	.appearance-tools { gap: 4px; padding: 3px; }
+	.theme-select { width: 140px; }
+}
 .app {
 	min-height: 100vh;
 	position: relative;
+	padding-bottom: var(--appearance-reserve);
 }
 
 /* SCANLINE OVERLAY */

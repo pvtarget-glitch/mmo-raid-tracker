@@ -1,46 +1,145 @@
 /* ============================================
-   BRUTALIST DARK DESIGN SYSTEM
+   MMO RAID TRACKER · THEME DESIGN TOKENS
+   Clean Dark is the default; existing Brutal is retained as opt-in.
    ============================================ */
 
-:root {
-	/* Core palette */
+:root, :root[data-theme='clean-dark'] {
+	color-scheme: dark;
 	--black: #000000;
 	--white: #ffffff;
-	--yellow: #ffff00;
-	--red: #ff0000;
-	--blue: #0000ff;
-	--green: #00ff00;
-	--magenta: #ff00ff;
-	--cyan: #00ffff;
-	--orange: #ff6600;
-
-	/* Discord-inspired */
-	--discord-blurple: #5865f2;
+	--yellow: #eab308;
+	--red: #fb8189;
+	--green: #69d7a1;
+	--blue: #a7b5ff;
+	--cyan: #67d9ed;
+	--magenta: #e9a1f2;
+	--orange: #fdba74;
+	--discord-blurple: #414bc9;
 	--discord-green: #57f287;
 	--discord-yellow: #fee75c;
 	--discord-fuchsia: #eb459e;
 	--discord-red: #ed4245;
 
-	/* Dark theme surfaces */
+	--accent-fill: #eab308;
+	--on-accent: #1b1504;
+	--danger-fill: #b91c1c;
+	--on-danger: #ffffff;
+	--success-fill: #166534;
+	--on-success: #ffffff;
+	--info-fill: #155e75;
+	--on-info: #ffffff;
+	--warning-fill: #9a3412;
+	--on-warning: #ffffff;
+	--on-blurple: #ffffff;
+
+	--bg-root: #11131a;
+	--bg-surface: #181b24;
+	--bg-elevated: #222634;
+	--bg-hover: #2b3040;
+	--border-color: #3b4355;
+	--border-accent: #697488;
+	--text-primary: #eef1f7;
+	--text-secondary: #c3ccdc;
+	--text-muted: #a0aabc;
+	--focus-ring: #eab308;
+	--chart-grid: #343c4d;
+	--chart-series: #eab308;
+	--chart-fill: rgba(234, 179, 8, 0.16);
+
+	--border-w: 1px;
+	--radius: 8px;
+	--shadow-offset: 0px;
+	--shadow-card: 0 1px 4px rgba(0, 0, 0, 0.16);
+	--shadow-hover: 0 3px 12px rgba(0, 0, 0, 0.22);
+	--shadow-active: none;
+	--hover-transform: none;
+	--active-transform: none;
+	--error-tint: rgba(248, 113, 113, 0.10);
+	--warning-tint: rgba(234, 179, 8, 0.10);
+	--success-tint: rgba(105, 215, 161, 0.10);
+	--info-tint: rgba(103, 217, 237, 0.10);
+
+	--font-mono: 'Space Mono', 'Courier New', monospace;
+	--font-display: 'Inter', Arial, sans-serif;
+	--font-ui: var(--font-display);
+	--appearance-reserve: 66px;
+}
+
+:root[data-theme='clean-light'] {
+	color-scheme: light;
+	--yellow: #854d0e;
+	--red: #b91c1c;
+	--green: #166534;
+	--blue: #4338ca;
+	--cyan: #155e75;
+	--magenta: #86198f;
+	--orange: #9a3412;
+	--discord-blurple: #4338ca;
+	--accent-fill: #eab308;
+	--on-accent: #1b1504;
+	--bg-root: #f3f4f6;
+	--bg-surface: #ffffff;
+	--bg-elevated: #f3f4f6;
+	--bg-hover: #e8ebf0;
+	--border-color: #d1d5db;
+	--border-accent: #6b7280;
+	--text-primary: #111827;
+	--text-secondary: #334155;
+	--text-muted: #475569;
+	--focus-ring: #854d0e;
+	--chart-grid: #d1d5db;
+	--chart-series: #a16207;
+	--chart-fill: rgba(161, 98, 7, 0.16);
+	--shadow-card: 0 1px 4px rgba(15, 23, 42, 0.08);
+	--shadow-hover: 0 3px 12px rgba(15, 23, 42, 0.12);
+	--error-tint: #fef2f2;
+	--warning-tint: #fffbeb;
+	--success-tint: #f0fdf4;
+	--info-tint: #ecfeff;
+}
+
+:root[data-theme='brutal'] {
+	color-scheme: dark;
+	--yellow: #ffff00;
+	--red: #ff5151;
+	--blue: #a6b0ff;
+	--green: #00ff00;
+	--magenta: #ff00ff;
+	--cyan: #00ffff;
+	--orange: #ff8a40;
+	--discord-blurple: #414bc9;
+	--accent-fill: #ffff00;
+	--on-accent: #000000;
+	--danger-fill: #ff0000;
+	--on-danger: #000000;
+	--success-fill: #00ff00;
+	--on-success: #000000;
+	--info-fill: #00ffff;
+	--on-info: #000000;
+	--warning-fill: #ff6600;
+	--on-warning: #000000;
 	--bg-root: #0a0a0a;
 	--bg-surface: #111111;
 	--bg-elevated: #1a1a1a;
 	--bg-hover: #222222;
-
-	/* Dark theme borders & text */
 	--border-color: #333333;
-	--border-accent: #555555;
+	--border-accent: #777777;
 	--text-primary: #e0e0e0;
-	--text-secondary: #999999;
-	--text-muted: #666666;
-
-	/* Spacing */
+	--text-secondary: #b0b0b0;
+	--text-muted: #a0a0a0;
+	--focus-ring: #ffff00;
+	--chart-grid: #333333;
+	--chart-series: #ffff00;
+	--chart-fill: rgba(255, 255, 0, 0.20);
 	--border-w: 3px;
+	--radius: 0px;
 	--shadow-offset: 6px;
-
-	/* Fonts */
-	--font-mono: 'Space Mono', 'Courier New', monospace;
-	--font-display: 'Inter', 'Arial Black', sans-serif;
+	--shadow-card: 6px 6px 0 #000000;
+	--shadow-hover: 8px 8px 0 rgba(255, 255, 0, 0.3);
+	--shadow-active: 2px 2px 0 #000000;
+	--hover-transform: translate(-2px, -2px);
+	--active-transform: translate(2px, 2px);
+	--font-ui: var(--font-mono);
 }
 
 * {
@@ -55,12 +154,12 @@ html {
 }
 
 body {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	background-color: var(--bg-root);
 	color: var(--text-primary);
 	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
-	overflow-x: hidden;
+	overflow-wrap: anywhere;
 }
 
 /* ---- BRUTAL SCROLLBAR ---- */
@@ -84,8 +183,8 @@ body {
 
 /* ---- SELECTION ---- */
 ::selection {
-	background: var(--yellow);
-	color: var(--black);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 }
 
 /* ---- BRUTAL UTILITIES ---- */
@@ -94,15 +193,15 @@ body {
 }
 
 .brutal-shadow {
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--black);
+	box-shadow: var(--shadow-card);
 }
 
 .brutal-shadow-yellow {
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px rgba(255, 255, 0, 0.4);
+	box-shadow: var(--shadow-card);
 }
 
 .brutal-shadow-red {
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px rgba(255, 0, 0, 0.4);
+	box-shadow: var(--shadow-card);
 }
 
 .brutal-hover {
@@ -112,13 +211,13 @@ body {
 }
 
 .brutal-hover:hover {
-	transform: translate(-2px, -2px);
-	box-shadow: 8px 8px 0px rgba(255, 255, 0, 0.3);
+	transform: var(--hover-transform);
+	box-shadow: var(--shadow-hover);
 }
 
 .brutal-hover:active {
-	transform: translate(2px, 2px);
-	box-shadow: 2px 2px 0px rgba(255, 255, 0, 0.2);
+	transform: var(--active-transform);
+	box-shadow: var(--shadow-active);
 }
 
 /* ---- TYPOGRAPHY ---- */
@@ -150,17 +249,18 @@ a {
 }
 
 a:hover {
-	color: var(--white);
+	color: var(--text-primary);
 }
 
 /* ---- INPUTS (Brutal Dark) ---- */
 input,
 textarea,
 select {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-size: 0.9rem;
 	padding: 10px 14px;
-	border: var(--border-w) solid var(--border-color);
+	border: var(--border-w) solid var(--border-accent);
+	border-radius: var(--radius);
 	background: var(--bg-root);
 	color: var(--text-primary);
 	outline: none;
@@ -171,7 +271,7 @@ input:focus,
 textarea:focus,
 select:focus {
 	border-color: var(--yellow);
-	box-shadow: 4px 4px 0px rgba(255, 255, 0, 0.3);
+	box-shadow: none;
 }
 
 select {
@@ -195,38 +295,39 @@ textarea {
 	font-size: 0.7rem;
 	font-weight: 700;
 	text-transform: uppercase;
-	border: 2px solid var(--border-color);
-	font-family: var(--font-mono);
+	border: var(--border-w) solid var(--border-color);
+	border-radius: var(--radius);
+	font-family: var(--font-ui);
 }
 
 .badge--green {
-	background: var(--green);
-	color: var(--black);
+	background: var(--success-fill);
+	color: var(--on-success);
 	border-color: var(--green);
 }
 .badge--red {
-	background: var(--red);
-	color: var(--white);
+	background: var(--danger-fill);
+	color: var(--on-danger);
 	border-color: var(--red);
 }
 .badge--yellow {
-	background: var(--yellow);
-	color: var(--black);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 	border-color: var(--yellow);
 }
 .badge--blue {
 	background: var(--discord-blurple);
-	color: var(--white);
+	color: var(--on-blurple);
 	border-color: var(--discord-blurple);
 }
 .badge--orange {
-	background: var(--orange);
-	color: var(--black);
+	background: var(--warning-fill);
+	color: var(--on-warning);
 	border-color: var(--orange);
 }
 .badge--cyan {
-	background: var(--cyan);
-	color: var(--black);
+	background: var(--info-fill);
+	color: var(--on-info);
 	border-color: var(--cyan);
 }
 
@@ -250,26 +351,29 @@ textarea {
 	gap: 12px;
 }
 .form-row.cols-2 {
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .form-row.cols-3 {
-	grid-template-columns: 1fr 1fr 1fr;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .form-row.cols-4 {
-	grid-template-columns: 1fr 1fr 1fr 1fr;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* ---- CARD ---- */
 .card {
+	min-width: 0;
+	max-width: 100%;
+	border-radius: var(--radius);
 	background: var(--bg-surface);
 	border: var(--border-w) solid var(--border-color);
 	padding: 20px;
 	margin-bottom: 16px;
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--black);
+	box-shadow: var(--shadow-card);
 }
 
 .card-title {
-	font-family: var(--font-mono);
+	font-family: var(--font-ui);
 	font-weight: 700;
 	font-size: 0.85rem;
 	text-transform: uppercase;
@@ -386,7 +490,7 @@ tr:hover td {
 	}
 }
 
-.glitch:hover {
+:root[data-theme='brutal'] .glitch:hover {
 	animation: glitch 0.3s ease infinite;
 }
 
@@ -398,8 +502,27 @@ tr:hover td {
 @media (max-width: 768px) {
 	.form-row.cols-3,
 	.form-row.cols-4 {
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
 @media(max-width:768px){.app .dashboard-layout{display:block;height:auto}.app .dashboard-layout .sidebar{width:100%;height:auto;position:static}.app .sidebar nav{display:flex;flex-direction:row;overflow-x:auto}.app .sidebar .nav-item{white-space:nowrap;flex-shrink:0}.app .dashboard-layout .dashboard-content{margin:0;width:100%;padding:12px;overflow:auto}.app .ops{grid-template-columns:minmax(0,1fr)}.app .ops article strong{width:100%}.app .header__bar{overflow:auto}}
+/* Consistent keyboard focus and compact native controls in every theme. */
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
+input[type='checkbox'], input[type='radio'] {
+	width: 18px; height: 18px; margin: 0; padding: 0;
+	flex-shrink: 0; accent-color: var(--accent-fill);
+}
+button { font-family: var(--font-ui); border-radius: var(--radius); }
+:where(.card:has(table)) { overflow-x: auto; }
+time, .mono, .timer { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+:root:not([data-theme='brutal']) :is(h1,h2,h3,h4,.page-title,.brutal-title) { letter-spacing: -0.02em; text-transform: none; }
+:root:not([data-theme='brutal']) .card-title { letter-spacing: .01em; }
+@media (max-width: 480px) {
+	.form-row.cols-2,.form-row.cols-3,.form-row.cols-4 { grid-template-columns: minmax(0,1fr); }
+	.card { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

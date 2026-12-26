@@ -83,12 +83,14 @@ watch(
 
 .dashboard-content {
 	flex: 1;
+	min-width: 0;
 	margin-left: 240px;
-	padding: 28px 32px;
+	padding: 28px 32px calc(28px + var(--appearance-reserve));
 	max-width: 100%;
 	overflow-y: auto;
 	max-height: calc(100vh - 56px);
 }
 
 @media(max-width:768px){.dashboard-layout{flex-direction:column}.dashboard-content{margin-left:0;padding:16px 12px;max-height:none;min-width:0;width:100%;overflow-x:auto;overflow-y:visible}}
+@media(max-width:768px){.dashboard-content{max-height:none;overflow-y:visible;padding-bottom:var(--appearance-reserve)!important}}
 </style>

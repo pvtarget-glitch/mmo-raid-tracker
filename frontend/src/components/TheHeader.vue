@@ -100,8 +100,8 @@ async function handleLogout() {
 	font-size: 0.65rem;
 	font-weight: 700;
 	padding: 3px 10px;
-	background: var(--yellow);
-	color: var(--black);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 	border: 2px solid var(--yellow);
 	letter-spacing: 0.08em;
 }
@@ -109,7 +109,7 @@ async function handleLogout() {
 .user-avatar {
 	width: 28px;
 	height: 28px;
-	border-radius: 0;
+	border-radius: var(--radius);
 	border: 2px solid var(--border-color);
 }
 
@@ -144,12 +144,12 @@ async function handleLogout() {
 }
 
 .nav-link:hover {
-	background: rgba(255, 255, 0, 0.1);
+	background: var(--warning-tint);
 }
 
 .nav-link.active {
-	background: var(--yellow);
-	color: var(--bg-root);
+	background: var(--accent-fill);
+	color: var(--on-accent);
 }
 
 @media (max-width: 768px) {
@@ -170,4 +170,13 @@ async function handleLogout() {
 		text-align: center;
 	}
 }
+.header__bar { min-width: 0; gap: 8px; }
+.header__right { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.header__logo { overflow-wrap: anywhere; }
+.owner-badge,.header__nav { border-radius: var(--radius); }
+.header__nav { min-width: 0; max-width: 100%; }
+:root:not([data-theme='brutal']) .header__nav { border-color: var(--border-color); }
+:root:not([data-theme='brutal']) .nav-link:not(:last-child) { border-color: var(--border-color); }
+@media(max-width: 1050px) { .header__bar {height:auto;min-height:56px;flex-wrap:wrap;} .header__nav {max-width:100%;flex-wrap:wrap;} .nav-link {padding:.45rem .65rem;} }
+@media(max-width: 768px) { .header__logo {font-size: .95rem;} .header__right {gap:6px;} .nav-link {font-size:.75rem;min-width:0;} .header__nav {width:100%;} }
 </style>

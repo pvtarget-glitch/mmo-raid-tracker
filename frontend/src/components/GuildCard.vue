@@ -34,18 +34,18 @@ defineProps({ guild: Object })
 	transition: all 0.15s ease;
 	text-decoration: none;
 	color: inherit;
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px var(--black);
+	box-shadow: var(--shadow-card);
 }
 
 .guild-card:hover {
 	border-color: var(--yellow);
-	transform: translate(-2px, -2px);
-	box-shadow: 8px 8px 0px rgba(255, 255, 0, 0.2);
+	transform: var(--hover-transform);
+	box-shadow: var(--shadow-hover);
 }
 
 .guild-card:active {
-	transform: translate(2px, 2px);
-	box-shadow: 2px 2px 0px var(--black);
+	transform: var(--active-transform);
+	box-shadow: var(--shadow-active);
 }
 
 .guild-card__icon img {
@@ -80,4 +80,8 @@ defineProps({ guild: Object })
 	letter-spacing: 0.08em;
 	margin-top: 2px;
 }
+.guild-card { border-radius: var(--radius); min-width: 0; }
+.guild-card__icon { flex-shrink: 0; }
+.guild-card__icon img,.guild-placeholder { border-radius: var(--radius); border-width: var(--border-w); }
+.guild-name,.guild-meta { overflow-wrap: anywhere; }
 </style>

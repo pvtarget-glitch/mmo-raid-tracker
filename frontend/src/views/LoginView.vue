@@ -17,18 +17,19 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	min-height: 100vh;
+	min-height: calc(100dvh - var(--appearance-reserve));
+	padding: 16px;
 	background: var(--bg-root);
 }
 
 .login-card {
 	text-align: center;
-	max-width: 420px;
+	max-width: 440px;
 	width: 100%;
-	padding: 48px 40px;
+	padding: clamp(24px, 5vw, 48px) clamp(16px, 4vw, 40px);
 	background: var(--bg-surface);
 	border: var(--border-w) solid var(--yellow);
-	box-shadow: 10px 10px 0px rgba(255, 255, 0, 0.2);
+	box-shadow: var(--shadow-hover);
 }
 
 .login-logo {
@@ -61,30 +62,33 @@ h1 {
 	padding: 14px 32px;
 	border: var(--border-w) solid var(--discord-blurple);
 	background: var(--discord-blurple);
-	color: var(--white);
-	font-family: var(--font-mono);
+	color: var(--on-blurple);
+	font-family: var(--font-ui);
 	font-size: 0.85rem;
 	font-weight: 700;
 	cursor: pointer;
 	transition: all 0.15s;
 	letter-spacing: 0.08em;
 	text-decoration: none;
-	box-shadow: var(--shadow-offset) var(--shadow-offset) 0px rgba(88, 101, 242, 0.3);
+	box-shadow: var(--shadow-card);
 }
 
 .discord-btn:hover {
-	transform: translate(-2px, -2px);
-	box-shadow: 8px 8px 0px rgba(88, 101, 242, 0.4);
-	color: var(--white);
+	transform: var(--hover-transform);
+	box-shadow: var(--shadow-hover);
+	color: var(--on-blurple);
 }
 
 .discord-btn:active {
-	transform: translate(2px, 2px);
-	box-shadow: 2px 2px 0px rgba(88, 101, 242, 0.2);
+	transform: var(--active-transform);
+	box-shadow: var(--shadow-active);
 }
 
 .discord-btn svg {
 	width: 22px;
 	height: 22px;
 }
+.login-card { border-radius: var(--radius); box-shadow: var(--shadow-card); }
+.discord-btn { max-width: 100%; padding-inline: clamp(12px,4vw,32px); border-radius: var(--radius); }
+.discord-btn svg { flex-shrink:0; }
 </style>

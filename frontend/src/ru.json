@@ -326,5 +326,11 @@
   "Upload only images you own or have permission to use.": "Загружайте только свои изображения или изображения, на использование которых у вас есть разрешение.",
   "Remove image": "Удалить изображение",
   "No image configured": "Изображение не выбрано",
-  "Could not confirm sign-out. Try again.": "Не удалось подтвердить выход. Попробуйте ещё раз."
+  "Could not confirm sign-out. Try again.": "Не удалось подтвердить выход. Попробуйте ещё раз.",
+  "Appearance": "Оформление",
+  "Theme": "Тема оформления",
+  "Clean Dark": "Тёмная",
+  "Clean Light": "Светлая",
+  "Brutal": "Брутал",
+  "Switch language": "Сменить язык"
 }

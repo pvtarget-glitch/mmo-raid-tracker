@@ -966,7 +966,13 @@ async function run() {
       assert.equal((await (await fetch(apiBase+'/auth/me',{headers:headers(oauthToken)})).json()).sub,oauthUser)
       assert.equal((await fetch(apiBase+'/auth/logout',{method:'POST',headers:headers(oauthToken)})).status,201)
       assert.equal((await fetch(apiBase+'/auth/me',{headers:headers(oauthToken)})).status,401)
-      if(process.env.RAID_BROWSER_TEST==='1')await require('./browser.cjs').runBrowser({origin,guildId})
+      if(process.env.RAID_BROWSER_TEST==='1') {
+        const ownerFixture=await sessions.issue({...ownerIdentity,username:'Demo operator'})
+        // Synthetic fixture only: use a descriptive guild name in captures.
+        guildCache.get(guildId).name='Demo Guild'
+        await require('./browser.cjs').runBrowser({origin,guildId,ownerToken:ownerFixture.token})
+        await sessions.revoke({headers:{cookie:SESSION_COOKIE+'='+ownerFixture.token}})
+      }
     } finally {global.fetch=realFetch}
     const {redactText}=require('../dist/logger/redact')
     const synthetic=process.env.SESSION_SECRET

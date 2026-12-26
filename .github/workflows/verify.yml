@@ -78,8 +78,15 @@ jobs:
         env:
           REDIS_PORT: ${{ job.services.redis.ports[6379] }}
           RAID_BROWSER_TEST: "1"
+          RAID_CAPTURE_DIR: ${{ runner.temp }}/raid-theme-shots
           DB_PORT: ${{ job.services.postgres.ports[5432] }}
           DB_PASSWORD: raid-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-theme-screenshots
+          path: ${{ runner.temp }}/raid-theme-shots/*.webp
+          retention-days: 7
+          if-no-files-found: error
       - name: Validate deployment files
         run: |
           bash -n scripts/backup.sh

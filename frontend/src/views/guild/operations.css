@@ -14,7 +14,7 @@
   flex-wrap: wrap;
 }
 .ops article {
-  border-top: 1px solid #80808055;
+  border-top: 1px solid var(--border-color);
   padding: 0.8rem 0;
 }
 .ops input,
@@ -24,24 +24,25 @@
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid #838895;
+  border: var(--border-w) solid var(--border-accent);
+  border-radius: var(--radius);
   padding: 0.65rem;
   max-width: 100%;
   min-width: 0;
 }
 .ops option {
-  color: #15151a;
-  background: #fff;
+  color: var(--text-primary);
+  background: var(--bg-surface);
 }
 .ops button {
   cursor: pointer;
   border-color: currentColor;
 }
 .ops button:hover {
-  background: #8883;
+  background: var(--bg-hover);
 }
 .ops [role='alert'] {
-  color: #e55353;
+  color: var(--red);
 }
 .ops time {
   font-variant-numeric: tabular-nums;
@@ -57,15 +58,20 @@
   aspect-ratio: 2;
   margin: 2rem;
   background:
-    linear-gradient(#8884 1px, transparent 1px),
+    linear-gradient(var(--chart-grid) 1px, transparent 1px),
     linear-gradient(90deg, #8884 1px, transparent 1px);
   background-size: 10% 10%;
 }
 .ops .gridmap button {
   position: absolute;
   transform: translate(-50%, -50%);
-  background: #191922;
-  color: white;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
   padding: 0.3rem;
   font-size: 0.8rem;
 }
+
+.ops .row,.ops article,.ops form{min-width:0;max-width:100%}
+.ops time{font-family:var(--font-mono)}
+.ops meter{accent-color:var(--accent-fill);max-width:100%}
+@media(max-width:480px){.gridmap{margin:.5rem}.ops{padding:12px}.ops button{max-width:100%}}
