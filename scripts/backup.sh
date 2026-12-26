@@ -30,7 +30,8 @@ docker compose exec -T postgres pg_restore -l < "$dir/db.dump" >/dev/null
 # A matching master key is required to decrypt setup_config. Stream it only to the private backup file.
 docker compose run --rm --no-deps -T app node -e 'const key=require("./dist/setup/state").secretFile("master");process.stdout.write(key+"\n")' > "$dir/master-key"
 chmod 600 "$dir/master-key"
-tar -czf "$dir/uploads.tar.gz" uploads
+docker compose run --rm --no-deps -T app tar -czf - uploads > "$dir/uploads.tar.gz"
+tar -tzf "$dir/uploads.tar.gz" >/dev/null
 git rev-parse HEAD > "$dir/revision" 2>/dev/null || echo archive-install > "$dir/revision"
 (cd "$dir" && sha256sum db.dump uploads.tar.gz revision master-key > SHA256SUMS)
 dest="backups/$(date -u +%Y%m%dT%H%M%SZ)-${dir##*-}"

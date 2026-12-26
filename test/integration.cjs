@@ -24,7 +24,7 @@ async function run() {
   const fixture=await setupTest.createFixture()
   process.env.RAID_STATE_DIR=fixture.dir
   await setupTest.runCryptoChecks(fixture)
-  const fs=require('node:fs/promises'), path=require('node:path')
+  const stateFs=require('node:fs/promises'), statePath=require('node:path')
   let network
   const name = 'raid_test_' + randomBytes(6).toString('hex')
   const pg = new Pg({
@@ -198,7 +198,7 @@ async function run() {
     const ttl = await cache.redis.ttl(originalKey)
     assert.ok(ttl > 0 && ttl <= 8 * 60 * 60)
     try {
-      await fs.writeFile(path.join(fixture.dir,'master-key'),randomBytes(32).toString('hex')+'\n',{mode:0o600})
+      await stateFs.writeFile(statePath.join(fixture.dir,'master-key'),randomBytes(32).toString('hex')+'\n',{mode:0o600})
       const rotated = new SessionService(cache)
       await assert.rejects(rotated.read(originalRequest), error => error.getStatus() === 401)
       const renewed = await rotated.issue(identity)
@@ -209,7 +209,7 @@ async function run() {
       // No cache-wide flush: the old record is still accessible using its old HMAC until expiry.
       assert.equal((await sessions.read(originalRequest)).sub, userId)
       assert.ok(await cache.redis.ttl(originalKey) > 0)
-    } finally { await fs.writeFile(path.join(fixture.dir,'master-key'),fixture.master+'\n',{mode:0o600}) }
+    } finally { await stateFs.writeFile(statePath.join(fixture.dir,'master-key'),fixture.master+'\n',{mode:0o600}) }
     console.log('Redis HMAC session rotation passed')
     const ownerIdentity = {sub:setupTest.ownerId,username:'owner',avatar:null,isBotOwner:true,guilds:[]}
     const headers = token => ({Cookie:SESSION_COOKIE+'='+token, Origin:origin})
@@ -997,7 +997,7 @@ async function run() {
     await pg.query('DROP DATABASE ' + name + ' WITH (FORCE)')
     await pg.end()
     network?.restore()
-    await fs.rm(fixture.dir,{recursive:true,force:true})
+    await stateFs.rm(fixture.dir,{recursive:true,force:true})
   }
 }
 run().catch((e) => {

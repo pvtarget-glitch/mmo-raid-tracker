@@ -40,6 +40,7 @@ async function credential(file, strictHex=true) {
   if (!await present(file)) throw Error('Missing credential')
   await fs.chown(file,1000,1000)
   await fs.chmod(file,0o600)
+  const parent=await fs.open(path.dirname(file),'r');try{await parent.sync()}finally{await parent.close()}
   const value=(await fs.readFile(file,'utf8')).trimEnd()
   if (!(strictHex ? /^[a-f0-9]{64}$/ : /^[A-Za-z0-9_!@#$%^&*+=.,:;?-]{16,128}$/).test(value)) throw Error('Invalid credential')
 }
