@@ -98,27 +98,23 @@ exports.run=async ({origin,backend,f,network})=>{
     for(const secret of [f.code,f.discordToken,f.clientSecret,f.telegramToken,f.telegramChatId])assert.ok(!serialized.includes(secret))
     assert.ok((await context.cookies()).find(c=>c.name==='raid_setup'&&c.httpOnly&&c.sameSite==='Strict'&&c.secure))
     const race=[]
-    let duplicate
     page.on('response',r=>{if(r.url()===origin+'/api/setup/complete'&&r.request().method()==='POST')race.push(r.status())})
-    // Dispatch two actual browser requests. Playwright's API client route.fetch
-    // doesn't reproduce browser Fetch Metadata and is intentionally not used here.
-    await page.route('**/api/setup/complete', async route=>{
-      if(!duplicate){
-        const headers=await route.request().allHeaders()
-        assert.equal(headers.origin,origin)
-        assert.equal(headers['sec-fetch-site'],'same-origin')
-        duplicate=page.evaluate(async payload=>{
-          const response=await fetch('/api/setup/complete',{method:'POST',credentials:'same-origin',
-            headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-          return response.status
-        },route.request().postDataJSON())
+    // Do not intercept the browser network: Chromium adds Fetch Metadata after
+    // Playwright routing. Duplicate the native same-origin fetch at its source.
+    await page.evaluate(()=>{
+      const native=window.fetch.bind(window)
+      window.fetch=(input,init)=>{
+        if(input!=='/api/setup/complete')return native(input,init)
+        window.fetch=native
+        const first=native(input,init), second=native(input,init)
+        window.__setupRace=Promise.all([first.then(r=>r.status),second.then(r=>r.status)])
+        return first
       }
-      await route.continue()
     })
     await page.getByRole('button',{name:'Finish setup and start'}).click()
     try {
       await page.waitForURL('**/#/login',{timeout:45000})
-      await duplicate
+      assert.deepEqual((await page.evaluate(()=>window.__setupRace)).sort((a,b)=>a-b),[200,410])
     } catch (error) {
       // Only safe diagnostic status and the sanitized application error message.
       const message=await page.getByTestId('setup-error').textContent({timeout:1000}).catch(()=>null)
