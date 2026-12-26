@@ -26,15 +26,28 @@ exports.createFixture=async function() {
   return {dir,code,master,discordToken,clientSecret,telegramToken,telegramChatId,clientId,ownerId,
     payload:{discordToken,clientSecret,clientId,ownerIds:[ownerId],telegramToken,telegramChatId}}
 }
-exports.mockFetch=function(origin, f, backend) {
+// The test-only HTTPS client trusts only the disposable fixture CA and keeps an explicit Host header.
+async function fixtureFetch(url, options, certificate){
+  const request=new Request(url,options)
+  const headers=Object.fromEntries(request.headers)
+  const body=request.body?Buffer.from(await request.arrayBuffer()):null
+  if(body)headers['content-length']=String(body.length)
+  return new Promise((resolve,reject)=>{
+    const req=require('node:https').request(url,{method:request.method,headers,ca:certificate,servername:'localhost',signal:request.signal},res=>{
+      const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.once('error',reject);res.once('end',()=>{
+        const responseHeaders=new Headers();for(let i=0;i<res.rawHeaders.length;i+=2)responseHeaders.append(res.rawHeaders[i],res.rawHeaders[i+1])
+        resolve(new Response([204,205,304].includes(res.statusCode)||request.method==='HEAD'?null:Buffer.concat(chunks),{status:res.statusCode,headers:responseHeaders}))
+      })
+    })
+    req.setTimeout(30000,()=>req.destroy(new Error('Fixture HTTP timeout')));req.on('error',reject);req.end(body||undefined)
+  })
+}
+exports.mockFetch=function(origin, f, backend, certificate) {
   const original=global.fetch
   let flags=1<<14, sends=0
   global.fetch=async (input,opts={})=>{
     const url=String(input)
-    if(url.startsWith(origin+'/')){
-      const headers=new Headers(opts.headers||{});if(!headers.has('host'))headers.set('host',new URL(origin).host)
-      return original(backend+url.slice(origin.length),{...opts,headers})
-    }
+    if(url.startsWith(origin+'/'))return fixtureFetch(url,opts,certificate)
     if(url.startsWith(backend+'/'))return original(input,opts)
     if(url==='https://discord.com/api/v10/users/@me') {
       assert.equal(opts.headers.Authorization,'Bot '+f.discordToken)

@@ -50,7 +50,7 @@ async function run() {
        PUBLIC_ORIGIN: '',
       REDIS_HOST: '127.0.0.1',
     })
-    network=setupTest.mockFetch(origin,fixture,backend)
+    network=setupTest.mockFetch(origin,fixture,backend,proxy.certificate)
     let loginCalls=0
     Client.prototype.login = async (token) => { assert.equal(token,fixture.discordToken); loginCalls++; return 'offline' }
     const db = new DataSource({
