@@ -24,7 +24,7 @@ Discord-бот и веб-панель для рейдов в MMORPG. Гильд�
 
 **Первый запуск — мастер настройки**
 
-![Настройка публичного адреса в мастере MMO Raid Tracker](docs/screenshots/setup-wizard.webp)
+![Шесть шагов мастера настройки MMO Raid Tracker 5.1.1, подтверждение публичного адреса](docs/screenshots/setup-wizard.webp)
 
 ## Запуск
 
