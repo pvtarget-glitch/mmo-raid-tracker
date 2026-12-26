@@ -49,7 +49,7 @@ two bot instances with the same token or database.
    If a directory does not exist, leave its new equivalent empty. Preserve
    backups in the old private directory or another private location. Keep
    the same existing PostgreSQL/Redis passwords, public origin, callback
-   and bot token. Do not expose a second instance.
+   and bot token. Do not expose a second instance. If SESSION_SECRET is absent or empty, a legacy JWT_SECRET of at least 32 characters is accepted. A deliberately new SESSION_SECRET invalidates existing dashboard sessions after app recreation, not raid data. See [session-secret.md](session-secret.md) for the rotation command; do not dump or flush Redis.
 
 3. In the new checkout verify the selected project is exactly the same
    as before, and the correct pgdata volume already exists:

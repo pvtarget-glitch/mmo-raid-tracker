@@ -24,7 +24,7 @@ Register the exact callback URI in Discord. The backend accepts one exact
 origin, HTTPS except loopback local testing. The session cookie is Secure on
 HTTPS, HttpOnly, SameSite=Lax, scoped to /api and expires after 8 hours;
 sign-out revokes it in Redis. Upgrades require a new login. Existing
-JWT_SECRET is accepted as a migration fallback, not as a JWT verification key.
+JWT_SECRET is accepted only when SESSION_SECRET is missing or empty, not as a JWT verification key. The selected secret must be at least 32 characters; a non-empty but too-short SESSION_SECRET fails startup instead of falling back. See [session-secret.md](session-secret.md) for private atomic rotation and its effect on Redis sessions.
 Do not expose a second origin or forward CORS requests from arbitrary origins.
 
 Caddy example (DNS must point to the VPS; automatic TLS):

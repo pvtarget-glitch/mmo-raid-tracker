@@ -20,6 +20,7 @@ const { applyHttpSecurity } = require('../dist/common/http-security')
 const net = require('node:net')
 async function freePort(){const srv=net.createServer();await new Promise(r=>srv.listen(0,'127.0.0.1',r));const port=srv.address().port;await new Promise(r=>srv.close(r));return port}
 async function run() {
+  require('./session-config.cjs').run()
   const name = 'raid_test_' + randomBytes(6).toString('hex')
   const pg = new Pg({
     host: '127.0.0.1',
@@ -178,6 +179,26 @@ async function run() {
     const sessions = app.get(SessionService)
     const identity = {sub:userId,username:'user',avatar:null,isBotOwner:false,guilds:[{id:guildId,name:'Test',icon:null,owner:true,permissions:'8'}]}
     const {token} = await sessions.issue(identity)
+    // Test a rotated service instance against the real Redis session store.
+    const activeSecret = process.env.SESSION_SECRET
+    const originalRequest = { headers: { cookie: SESSION_COOKIE + '=' + token } }
+    const originalKey = 'auth:session:' + require('node:crypto').createHmac('sha256', activeSecret).update(token).digest('hex')
+    const ttl = await cache.redis.ttl(originalKey)
+    assert.ok(ttl > 0 && ttl <= 8 * 60 * 60)
+    try {
+      process.env.SESSION_SECRET = randomBytes(32).toString('hex')
+      const rotated = new SessionService(cache)
+      await assert.rejects(rotated.read(originalRequest), error => error.getStatus() === 401)
+      const renewed = await rotated.issue(identity)
+      const renewedRequest = {headers:{cookie:SESSION_COOKIE+'='+renewed.token}}
+      assert.equal((await rotated.read(renewedRequest)).sub, userId)
+      await rotated.revoke(renewedRequest)
+      await assert.rejects(rotated.read(renewedRequest), error => error.getStatus() === 401)
+      // No cache-wide flush: the old record is still accessible using its old HMAC until expiry.
+      assert.equal((await sessions.read(originalRequest)).sub, userId)
+      assert.ok(await cache.redis.ttl(originalKey) > 0)
+    } finally { process.env.SESSION_SECRET = activeSecret }
+    console.log('Redis HMAC session rotation passed')
     const ownerIdentity = {sub:'999',username:'owner',avatar:null,isBotOwner:true,guilds:[]}
     const headers = token => ({Cookie:SESSION_COOKIE+'='+token, Origin:origin})
     await app.listen(port, '127.0.0.1')
@@ -622,12 +643,55 @@ async function run() {
       await kills.allowed({ ...join, member: { roles: ['123'] } }, 3),
       true,
     )
+    assert.equal((await put('/ops/roles/456', { level: 2 })).status, 200)
+    assert.equal(await kills.allowed({ ...join, member: { roles: ['456'] } }, 3), false)
+    assert.equal(await kills.allowed({ ...join, member: { roles: ['456'] } }, 2), true)
+    assert.equal(await kills.allowed({ ...join, user: { id: '999' }, member: { roles: [] } }, 3), false)
+    assert.equal(await kills.allowed({ ...join, memberPermissions: { has: () => true } }, 3), true)
+
+    // Being a raid leader does not grant guild web-admin rights.
+    admin = false
+    assert.equal((await fetch(url + '/ops/roles', {headers:headers(token)})).status,403)
+    const webOwner = (await sessions.issue(ownerIdentity)).token
+    assert.equal((await fetch(url + '/ops/roles', {headers:headers(webOwner)})).status,200)
+    assert.equal((await fetch(origin+'/api/guilds/987654321012345678/ops/roles', {headers:headers(webOwner)})).status,403)
+    admin = true
+
+    const { SetupCommand } = require('../dist/discord/commands/setup.command')
+    const { SettingsLogService } = require('../dist/settings-log/settings-log.service')
+    const setup = new SetupCommand(kills, app.get(CustomBossService), bosses, guilds, app.get(I18nService),
+      app.get(SettingsLogService), {bossCategory:async()=>null,findOrCreateTextChannel:async()=>({permissionsFor:()=>null})}, app.get(Client))
+    const officer = () => ({
+      guild:{id:guildId,name:'Test'}, guildId, user:{id:userId,tag:'user'}, locale:'en',
+      member:{roles:['123']}, memberPermissions:{has:()=>false},
+      async reply(payload){this.text=payload.content},
+      async deferReply(){this.deferred=true},
+      async editReply(payload){this.text=typeof payload==='string'?payload:payload.content},
+      async deleteReply(){},
+    })
+    const deniedMention=officer(), allowedSetup=officer()
+    const previousSettings=await bosses.getSettings(guildId,'zaken')
+    await setup.handle([deniedMention],{bossName:'zaken',respawnTimerInHours:23,spawnWindowInHours:4,mentionRole:{id:'456',managed:false}})
+    assert.equal(deniedMention.deferred,undefined)
+    assert.equal(deniedMention.text,app.get(I18nService).t(await guilds.getLanguage(guildId)).adminOnly)
+    assert.equal((await bosses.getSettings(guildId,'zaken')).respawnHours,previousSettings.respawnHours)
+    await setup.handle([allowedSetup],{bossName:'zaken',respawnTimerInHours:23,spawnWindowInHours:4})
+    assert.equal(allowedSetup.deferred,true)
+    assert.equal((await bosses.getSettings(guildId,'zaken')).respawnHours,23)
     const b = (await bosses.getGuildBossPool(guildId)).find(
       (x) => x.bossName === current.bossName,
     )
     const latest = (await kills.getRecentByBoss(guildId, b.bossName))[0]
     await assert.rejects(kills.correct(guildId, b, current.id, userId))
-    await kills.correct(guildId, b, latest.id, userId)
+    const { UndoCommand } = require('../dist/discord/commands/undo.command')
+    const undo = new UndoCommand(bosses,kills)
+    const ownerWithoutRaidRole = {...officer(),user:{id:'999'},member:{roles:[]},createdTimestamp:Date.now()}
+    await undo.handle([ownerWithoutRaidRole], {boss:b.bossName})
+    assert.equal(ownerWithoutRaidRole.text,'Raid leader required')
+    const leaderUndo = {...officer(),createdTimestamp:Date.now()}
+    await undo.handle([leaderUndo],{boss:b.bossName})
+    assert.match(leaderUndo.text,/Updated /)
+    console.log('Raid Leader slash command and web role separation passed')
     assert.equal(
       (await kills.getRecentByBoss(guildId, b.bossName))[0].id,
       current.id,

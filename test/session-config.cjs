@@ -1,0 +1,62 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { randomBytes } = require('node:crypto')
+const { spawnSync } = require('node:child_process')
+const { sessionSecret } = require('../dist/api/auth/origin')
+
+exports.run = () => {
+  const legacy = randomBytes(32).toString('hex')
+  const primary = randomBytes(32).toString('hex')
+  assert.ok(sessionSecret({ JWT_SECRET: legacy }) === legacy)
+  assert.ok(sessionSecret({ SESSION_SECRET: '', JWT_SECRET: legacy }) === legacy)
+  assert.ok(sessionSecret({ SESSION_SECRET: primary, JWT_SECRET: legacy }) === primary)
+  assert.throws(() => sessionSecret({ SESSION_SECRET: 'short', JWT_SECRET: legacy }))
+  assert.throws(() => sessionSecret({ JWT_SECRET: 'short' }))
+  assert.throws(() => sessionSecret({}))
+
+  // Disposable operator fixture, never read or rotate a real installation .env.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'raid-secret-test-'))
+  const file = path.join(dir, '.env')
+  const script = path.resolve(__dirname, '../scripts/rotate-session-secret.sh')
+  const multiline = 'NOTE="first\nSESSION_SECRET=inside-note\nlast"\n'
+  const unrelated = '# Keep these lines\nJWT_SECRET=' + legacy + '\n' + multiline + 'DB_NAME=fixture\n'
+  const run = file => spawnSync('bash', [script, file], { encoding: 'utf8' })
+  try {
+    fs.writeFileSync(file, unrelated + 'SESSION_SECRET=' + primary + '\nexport SESSION_SECRET="duplicate"\n', { mode: 0o644 })
+    let result = run(file)
+    assert.equal(result.status, 0)
+    const updated = fs.readFileSync(file, 'utf8')
+    assert.ok(updated.startsWith(unrelated), 'Unrelated lines changed')
+    const line = updated.slice(unrelated.length).trim()
+    assert.ok(/^SESSION_SECRET=[0-9a-f]{64}$/.test(line), 'Expected one generated assignment')
+    const generated = line.split('=')[1]
+    assert.ok(generated !== primary && generated !== legacy)
+    assert.ok(!result.stdout.includes(generated) && !result.stderr.includes(generated))
+    assert.ok(!result.stdout.includes(legacy) && !result.stderr.includes(legacy))
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+    result = run(file)
+    assert.equal(result.status, 0)
+    const second = fs.readFileSync(file, 'utf8')
+    assert.ok(second.startsWith(unrelated) && second !== updated)
+    const link = path.join(dir, 'link.env')
+    fs.symlinkSync(file, link)
+    assert.notEqual(run(link).status, 0)
+    assert.ok(fs.readFileSync(file, 'utf8') === second)
+    const bad = path.join(dir, 'bad.env')
+    fs.writeFileSync(bad, 'OTHER="unclosed\n')
+    assert.notEqual(run(bad).status, 0)
+    assert.ok(fs.readFileSync(bad, 'utf8') === 'OTHER="unclosed\n')
+    const missing = path.join(dir, 'missing.env')
+    assert.notEqual(run(missing).status, 0)
+    assert.equal(fs.existsSync(missing), false)
+    const fresh = path.join(dir, 'fresh.env')
+    fs.writeFileSync(fresh, 'DB_NAME=fixture')
+    assert.equal(run(fresh).status, 0)
+    assert.ok(/^DB_NAME=fixture\nSESSION_SECRET=[0-9a-f]{64}\n$/.test(fs.readFileSync(fresh, 'utf8')))
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+  console.log('Session fallback and atomic rotation script passed')
+}

@@ -85,6 +85,7 @@ jobs:
           bash -n scripts/backup.sh
           bash -n scripts/maintenance.sh
           bash -n scripts/restore.sh
+          bash -n scripts/rotate-session-secret.sh
           node --check scripts/prepare-volumes.cjs
           node --check scripts/ready.cjs
           node --check frontend/public/sw.js
