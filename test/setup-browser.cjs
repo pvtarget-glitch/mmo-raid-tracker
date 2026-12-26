@@ -97,16 +97,36 @@ exports.run=async ({origin,backend,f,network})=>{
     const serialized=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}))
     for(const secret of [f.code,f.discordToken,f.clientSecret,f.telegramToken,f.telegramChatId])assert.ok(!serialized.includes(secret))
     assert.ok((await context.cookies()).find(c=>c.name==='raid_setup'&&c.httpOnly&&c.sameSite==='Strict'&&c.secure))
-    let race
+    const race=[]
+    let duplicate
+    page.on('response',r=>{if(r.url()===origin+'/api/setup/complete'&&r.request().method()==='POST')race.push(r.status())})
+    // Dispatch two actual browser requests. Playwright's API client route.fetch
+    // doesn't reproduce browser Fetch Metadata and is intentionally not used here.
     await page.route('**/api/setup/complete', async route=>{
-      const requests=await Promise.all([route.fetch(),route.fetch()])
-      race=requests.map(r=>r.status()).sort((a,b)=>a-b)
-      await route.fulfill({response:requests.find(r=>r.status()===200)||requests[0]})
+      if(!duplicate){
+        const headers=await route.request().allHeaders()
+        assert.equal(headers.origin,origin)
+        assert.equal(headers['sec-fetch-site'],'same-origin')
+        duplicate=page.evaluate(async payload=>{
+          const response=await fetch('/api/setup/complete',{method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+          return response.status
+        },route.request().postDataJSON())
+      }
+      await route.continue()
     })
     await page.getByRole('button',{name:'Finish setup and start'}).click()
-    await page.waitForURL('**/#/login',{timeout:45000})
+    try {
+      await page.waitForURL('**/#/login',{timeout:45000})
+      await duplicate
+    } catch (error) {
+      // Only safe diagnostic status and the sanitized application error message.
+      const message=await page.getByTestId('setup-error').textContent({timeout:1000}).catch(()=>null)
+      console.log('Setup finish statuses',race,'message',message)
+      throw error
+    }
     await page.getByRole('link',{name:'LOGIN WITH DISCORD'}).waitFor()
-    assert.deepEqual(race,[200,410])
+    assert.deepEqual(race.sort((a,b)=>a-b),[200,410])
     assert.equal(network.sent(),1)
     await page.goto(backend+'/#/login')
     await page.getByTestId('origin-mismatch').waitFor()
