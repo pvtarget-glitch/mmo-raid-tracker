@@ -22,7 +22,7 @@ export class StatsService {
    * Get overview statistics (cached for 5 minutes)
    */
   async getOverview() {
-    const cacheKey = 'stats:overview:utc'
+    const cacheKey = 'stats:overview:utc:v2'
     const cached = await this.cacheService.get(cacheKey)
     if (cached) return JSON.parse(cached)
 
@@ -59,6 +59,7 @@ export class StatsService {
       this.killLogRepo
         .createQueryBuilder('log')
         .select('COUNT(DISTINCT log.guildId)', 'count')
+        .innerJoin(GuildConfig, 'guild', 'guild.guildId = log.guildId')
         .where("log.whoKilled <> 'Scheduled'")
         .andWhere('log.todUtc >= :sevenDaysAgo', { sevenDaysAgo })
         .getRawOne()

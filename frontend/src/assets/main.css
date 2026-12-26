@@ -506,7 +506,7 @@ tr:hover td {
 	}
 }
 
-@media(max-width:768px){.app .dashboard-layout{display:block;height:auto}.app .dashboard-layout .sidebar{width:100%;height:auto;position:static}.app .sidebar nav{display:flex;flex-direction:row;overflow-x:auto}.app .sidebar .nav-item{white-space:nowrap;flex-shrink:0}.app .dashboard-layout .dashboard-content{margin:0;width:100%;padding:12px;overflow:auto}.app .ops{grid-template-columns:minmax(0,1fr)}.app .ops article strong{width:100%}.app .header__bar{overflow:auto}}
+@media(max-width:768px){.app .dashboard-layout{display:block;height:auto}.app .dashboard-layout .sidebar{width:100%;height:auto;position:static}.app .sidebar nav{display:flex;flex-direction:row;overflow-x:auto}.app .sidebar .nav-item{white-space:nowrap;flex-shrink:0}.app .dashboard-layout .dashboard-content{margin:0;width:100%;padding:12px;overflow:visible}.app .ops{grid-template-columns:minmax(0,1fr)}.app .ops article strong{width:100%}.app .header__bar{overflow:auto}}
 /* Consistent keyboard focus and compact native controls in every theme. */
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }

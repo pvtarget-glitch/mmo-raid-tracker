@@ -76,11 +76,12 @@ const navItems = computed(() => [
 
 <style scoped>
 .sidebar {
-	position: fixed;
-	top: 56px;
-	left: 0;
+	position: sticky;
+	top: 0;
+	align-self: flex-start;
+	flex-shrink: 0;
 	width: 240px;
-	height: calc(100vh - 56px);
+	height: calc(100dvh - 56px - var(--appearance-reserve));
 	background: var(--bg-root);
 	color: var(--text-primary);
 	display: flex;
@@ -180,7 +181,7 @@ const navItems = computed(() => [
 	letter-spacing: 0.1em;
 }
 
-@media(max-width:768px){.sidebar{position:static;width:100%;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--border-color)}.sidebar__guild{padding:8px 12px}.sidebar__nav{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;white-space:nowrap;gap:4px;padding:4px 8px;max-width:100%}.nav-item{flex:none;padding:8px;gap:5px;border-left:0;border-bottom:2px solid transparent}.nav-item.active{border-bottom-color:var(--on-accent)}.sidebar__bottom{display:none}}
+@media(max-width:1050px){.sidebar{position:static;width:100%;height:auto;overflow:visible;border-right:0;border-bottom:1px solid var(--border-color)}.sidebar__guild{padding:8px 12px}.sidebar__nav{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;white-space:nowrap;gap:4px;padding:4px 8px;max-width:100%}.nav-item{flex:none;padding:8px;gap:5px;border-left:0;border-bottom:2px solid transparent}.nav-item.active{border-bottom-color:var(--on-accent)}.sidebar__bottom{display:none}}
 .guild-name { overflow-wrap: anywhere; }
 :root:not([data-theme='brutal']) .nav-item { border-radius: var(--radius); margin: 3px 8px; }
 :root:not([data-theme='brutal']) .sidebar { background:var(--bg-surface); }

@@ -57,8 +57,8 @@ async function handleLogout() {
 
 <style scoped>
 .header {
-	position: sticky;
-	top: 0;
+	position: relative;
+	flex-shrink: 0;
 	z-index: 100;
 	background: var(--bg-surface);
 	border-bottom: var(--border-w) solid var(--border-color);

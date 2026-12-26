@@ -5,7 +5,20 @@
 
 		<!-- TOAST -->
 		<ToastNotification />
-        <div class="appearance-tools" :aria-label="$t('Appearance')">
+
+
+		<!-- HEADER (only when logged in) -->
+		<TheHeader v-if="authStore.isLoggedIn" />
+
+		<!-- CONTENT -->
+		<div class="app-content">
+		<router-view v-slot="{ Component }">
+			<transition name="brutal" mode="out-in">
+				<component :is="Component" :key="$route.path" />
+			</transition>
+		</router-view>
+        </div>
+        <footer class="appearance-footer"><div class="appearance-tools" :aria-label="$t('Appearance')">
           <select class="theme-select" data-testid="theme-select" :value="theme" :aria-label="$t('Theme')" :title="$t('Theme')" @change="setTheme($event.target.value)">
             <option value="clean-dark">{{ $t('Clean Dark') }}</option>
             <option value="clean-light">{{ $t('Clean Light') }}</option>
@@ -13,16 +26,7 @@
           </select>
           <button type="button" class="locale" :aria-label="$t('Switch language')" :title="$t('Switch language')" @click="language=language==='ru'?'en':'ru'">{{language==='ru'?'EN':'RU'}}</button>
         </div>
-
-		<!-- HEADER (only when logged in) -->
-		<TheHeader v-if="authStore.isLoggedIn" />
-
-		<!-- CONTENT -->
-		<router-view v-slot="{ Component }">
-			<transition name="brutal" mode="out-in">
-				<component :is="Component" :key="$route.path" />
-			</transition>
-		</router-view>
+        </footer>
 	</div>
 </template>
 
@@ -42,10 +46,7 @@ const authStore = useAuthStore()
 
 <style scoped>
 .appearance-tools {
-	position: fixed;
-	bottom: max(12px, env(safe-area-inset-bottom));
-	right: max(12px, env(safe-area-inset-right));
-	z-index: 90;
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -74,11 +75,25 @@ const authStore = useAuthStore()
 	.theme-select { width: 140px; }
 }
 .app {
-	min-height: 100vh;
+	height: 100dvh;
+	min-height: 0;
 	position: relative;
-	padding-bottom: var(--appearance-reserve);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 }
 
+.app-content { flex: 1; min-height: 0; min-width: 0; overflow: auto; position: relative; }
+.appearance-footer {
+	flex-shrink: 0;
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	background: var(--bg-root);
+	border-top: var(--border-w) solid var(--border-color);
+	padding: 6px max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) 12px;
+	z-index: 90;
+}
 /* SCANLINE OVERLAY */
 .scanline {
 	position: fixed;

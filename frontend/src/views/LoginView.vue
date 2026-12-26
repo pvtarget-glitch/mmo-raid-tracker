@@ -17,7 +17,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	min-height: calc(100dvh - var(--appearance-reserve));
+	min-height: 100%;
 	padding: 16px;
 	background: var(--bg-root);
 }

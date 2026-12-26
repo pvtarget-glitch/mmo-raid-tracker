@@ -162,8 +162,8 @@ onUnmounted(() => {
 
 <style scoped>
 .dashboard-view {
-	padding: 2rem;
-	height: 100%;
+	padding: 1.75rem 2rem;
+	min-height: 100%;
 }
 
 .dashboard-header {
@@ -224,7 +224,7 @@ onUnmounted(() => {
 
 .stats-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%,250px), 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%,190px), 1fr));
 	gap: 1.5rem;
 }
 
@@ -239,7 +239,7 @@ onUnmounted(() => {
 	border: var(--border-w) solid var(--yellow);
 	padding: 1.5rem;
 	box-shadow: var(--shadow-card);
-	height: 400px;
+	height: 360px;
 	display: flex;
 	flex-direction: column;
 }

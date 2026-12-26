@@ -78,19 +78,18 @@ watch(
 <style scoped>
 .dashboard-layout {
 	display: flex;
-	min-height: calc(100vh - 56px);
+	min-height: 100%;
 }
 
 .dashboard-content {
 	flex: 1;
 	min-width: 0;
-	margin-left: 240px;
-	padding: 28px 32px calc(28px + var(--appearance-reserve));
+	margin-left: 0;
+	padding: 28px 32px;
 	max-width: 100%;
-	overflow-y: auto;
-	max-height: calc(100vh - 56px);
+	overflow: visible;
 }
 
 @media(max-width:768px){.dashboard-layout{flex-direction:column}.dashboard-content{margin-left:0;padding:16px 12px;max-height:none;min-width:0;width:100%;overflow-x:auto;overflow-y:visible}}
-@media(max-width:768px){.dashboard-content{max-height:none;overflow-y:visible;padding-bottom:var(--appearance-reserve)!important}}
+@media(max-width:1050px){.dashboard-layout{display:block}.dashboard-content{margin:0;padding:16px 12px;max-height:none;min-width:0;width:100%;overflow:visible}}
 </style>

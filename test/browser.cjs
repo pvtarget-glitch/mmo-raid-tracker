@@ -78,20 +78,24 @@ async function audit(page, label) {
     }
     const tools=document.querySelector('.appearance-tools'), theme=document.querySelector('.theme-select'), locale=document.querySelector('.locale')
     const bounds=tools.getBoundingClientRect(), tr=theme.getBoundingClientRect(), lr=locale.getBoundingClientRect()
-    const reserve=parseFloat(getComputedStyle(document.querySelector('.app')).paddingBottom)
+    const footer=document.querySelector('.appearance-footer').getBoundingClientRect()
+    const content=document.querySelector('.app-content').getBoundingClientRect()
     return {
       width:innerWidth, scroll:document.documentElement.scrollWidth, bodyScroll:document.body.scrollWidth,
-      controlsFit:bounds.left>=0&&bounds.right<=innerWidth+.5&&bounds.top>=0&&bounds.bottom<=innerHeight+.5&&tr.right<=lr.left+.5&&reserve>=bounds.height,
+      contentWidth:document.querySelector('.app-content').clientWidth, contentScroll:document.querySelector('.app-content').scrollWidth,
+      controlsFit:bounds.left>=0&&bounds.right<=innerWidth+.5&&bounds.top>=0&&bounds.bottom<=innerHeight+.5&&tr.right<=lr.left+.5&&content.bottom<=footer.top+.5&&bounds.top>=footer.top&&bounds.bottom<=footer.bottom,
       contrast:sample.slice(0,10),
     }
   })
-  assert.ok(result.scroll<=result.width+1 && result.bodyScroll<=result.width+1, label+' horizontal overflow: '+JSON.stringify(result))
+  assert.ok(result.scroll<=result.width+1 && result.bodyScroll<=result.width+1 && result.contentScroll<=result.contentWidth+1, label+' horizontal overflow: '+JSON.stringify(result))
   assert.ok(result.controlsFit, label+' appearance control overlap: '+JSON.stringify(result))
   assert.deepEqual(result.contrast,[],label+' text contrast')
 }
 async function capture(page, name, width, language) {
   const dir=process.env.RAID_CAPTURE_DIR
   if(!dir||width!==1440||language!=='en')return
+  await page.locator('.toast').waitFor({state:'hidden',timeout:12000})
+  await page.evaluate(()=>document.querySelector('.app-content').scrollTo(0,0))
   await fs.mkdir(dir,{recursive:true})
   const png=await page.screenshot({animations:'disabled'})
   await sharp(png).webp({quality:88,effort:6}).toFile(path.join(dir,name+'.webp'))
@@ -186,11 +190,13 @@ exports.runBrowser=async ({origin,guildId,ownerToken})=>{
           const row=(await before.json()).overrides.find(x=>x.bossName==='zaken')
           assert.match(row.imageUrl,/^\/uploads\/bosses\//)
           await page.goto(origin+'/#/guild/'+guildId+'/live')
+          await page.getByRole('heading',{name:language==='ru'?'Таймеры рейдов':'Live raids',exact:true}).waitFor()
           await page.locator('.ops.card').waitFor()
           await page.locator('.ops article').first().waitFor()
           await audit(page,language+' live timers '+theme)
           if(theme==='clean-light')await capture(page,'clean-light-live',width,language)
           await page.goto(origin+'/#/guild/'+guildId+'/schedule')
+          await page.getByRole('heading',{name:language==='ru'?'Расписание появлений · UTC':'Spawn schedule · UTC',exact:true}).waitFor()
           await page.locator('.ops.card select').first().waitFor()
           await page.locator('.ops article').first().waitFor()
           await audit(page,language+' schedule '+theme)
@@ -215,6 +221,8 @@ exports.runBrowser=async ({origin,guildId,ownerToken})=>{
         ownerPage.on('pageerror',err=>errors.push(err.message))
         await ownerPage.goto(origin+'/#/dashboard')
         await ownerPage.locator('.chart-card canvas').first().waitFor()
+        const overview=await (await context.request.get(origin+'/api/stats/overview')).json()
+        assert.ok(overview.activeGuilds<=overview.totalGuilds,'Active guilds must be a subset of known guilds')
         for(const theme of themes){
           await selectTheme(ownerPage,theme)
           await chartAudit(ownerPage,theme)
