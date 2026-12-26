@@ -1,33 +1,49 @@
-# Self-hosting MMO Raid Tracker on a Linux VPS
+# Self-hosting MMO Raid Tracker on a Linux VPS (5.1.0)
 
-Existing installations from the former repository must follow [migration.md](migration.md), preserving the existing Compose project and database volume. The stable internal project/database identifiers intentionally retain their old values.
+Install Docker Engine and Compose v2 from the distribution/official Docker repository,
+Git, Python 3.11+ and util-linux (flock). Use a dedicated Linux user; Docker socket
+access is equivalent to root. Allow ports 80/443 and SSH only. PostgreSQL and Redis
+are internal. Use a separate test Discord application for acceptance.
 
-Install Docker Engine and Compose v2 from the distribution/official Docker
-repository, Git, OpenSSL, Python 3.11+ and util-linux (flock). Use a dedicated
-user; access to the Docker socket is equivalent to root. Allow ports 80/443
-and your SSH port only; PostgreSQL and Redis stay private. Obtain credentials
-from the Discord Developer Portal and configure bot permissions as documented
-in the README. Use a separate test bot for acceptance.
+## Fresh installation: two commands after cloning
 
-Copy .env.example to .env (chmod 600); generate three distinct random values
-with openssl rand -hex 32 for SESSION_SECRET, DB_PASSWORD and REDIS_PASSWORD.
-Do not place real credentials in the repository. Example public domain:
-
-```dotenv
-API_PORT=3000
-CORS_ORIGIN=https://raid.example.org
-FRONTEND_URL=https://raid.example.org/
-DISCORD_REDIRECT_URI=https://raid.example.org/api/auth/callback
+```bash
+git clone https://github.com/pvtarget-glitch/mmo-raid-tracker.git
+cd mmo-raid-tracker
+docker compose up -d --build
+docker compose exec -T app cat /app/state/setup-code
 ```
 
-Register the exact callback URI in Discord. The backend accepts one exact
-origin, HTTPS except loopback local testing. The session cookie is Secure on
-HTTPS, HttpOnly, SameSite=Lax, scoped to /api and expires after 8 hours;
-sign-out revokes it in Redis. Upgrades require a new login. Existing
-JWT_SECRET is accepted only when SESSION_SECRET is missing or empty, not as a JWT verification key. The selected secret must be at least 32 characters; a non-empty but too-short SESSION_SECRET fails startup instead of falling back. See [session-secret.md](session-secret.md) for private atomic rotation and its effect on Redis sessions.
-Do not expose a second origin or forward CORS requests from arbitrary origins.
+For a local installation open http://localhost:3000. Copy the one-time setup code
+directly from your private terminal into the wizard. Never share it, paste it into
+a support issue, or log it. The code only exists before completion. If app-init or
+the app is still starting, wait for `docker compose ps` to show app running.
 
-Caddy example (DNS must point to the VPS; automatic TLS):
+For a **public HTTPS VPS**, first obtain a domain pointed at the server, configure
+a reverse proxy below, and create an optional .env (mode 600) **before the first start**:
+
+```dotenv
+PUBLIC_ORIGIN=https://raid.example.org
+API_PORT=3000
+```
+
+The public origin is validated and must be HTTPS, except local loopback; it must
+have no path, query, user information or fragment. The wizard calculates the
+exact OAuth2 callback, e.g. https://raid.example.org/api/auth/callback. Register
+it in Discord Developer Portal > OAuth2 > Redirects. Use Bot to enable Server
+Members and Message Content privileged intents. Copy the bot token, application
+ID and client secret into the wizard. For global owner access use actual Discord
+user IDs from Developer Mode, not server roles. Optional Telegram verification
+only sends a test message when the operator explicitly presses that button.
+
+The invite link requests the channel, message, role-overwrite, event and reminder
+permissions needed by the app, not Administrator. Review it before inviting.
+After setup the gateway starts in the same process, and the initial setup
+endpoints are closed. The status route returns only completion and callback URL.
+
+## Reverse proxy
+
+Caddy with automatic TLS:
 
 ```caddyfile
 raid.example.org {
@@ -38,8 +54,7 @@ raid.example.org {
 }
 ```
 
-Nginx example (obtain a certificate with Certbot before enabling TLS; redirect
-HTTP to HTTPS; keep host and scheme consistent with .env):
+Nginx (obtain a certificate with Certbot before enabling TLS):
 
 ```nginx
 server {
@@ -61,67 +76,84 @@ server {
 }
 ```
 
-Configure proxy-side real-IP rate limiting for internet-facing deployment.
-The application deliberately does not trust incoming X-Forwarded-For headers
-for rate-limit identity. A large shared reverse proxy can otherwise share
-the same application limit. All paths (including /api, /images,
-and /uploads/bosses) are proxied; the SPA uses hash routes. The upload paths
-need to be publicly reachable by Discord; uploads must not contain secrets.
-Image uploads are capped at 2 MiB and re-encoded. See ASSETS.md.
+Configure proxy-side real-IP rate limits, especially before completing setup.
+The app rate-limits host-code attempts and setup mutations without trusting
+client-supplied X-Forwarded-For. All paths including /api, /images and
+/uploads/bosses must be proxied. SPA routing uses hashes. Discord must be able to
+fetch public image URLs; uploads are re-encoded and capped at 2 MiB.
+Do not place confidential content in public uploads.
+
+## State and health
 
 ```bash
-docker compose config --quiet
-docker compose up -d --build --wait --wait-timeout 180
+docker compose ps
 curl -fsS http://127.0.0.1:3000/api/ready
 docker compose logs --tail=80 app
 ```
 
-The app runs as uid/gid 1000 with all Linux capabilities dropped. The one-shot
-app-init container runs as root solely to prepare existing logs/uploads
-ownership; it exits before the app starts. PostgreSQL/Redis service logs
-are mounted read-only in the app. Uploads are not pruned by default. PRUNE_UNUSED_UPLOADS=1 opts in to deleting unreferenced uploads older than seven days after operators have reviewed backups. Existing upload bytes and the pgdata volume
-are preserved. Do not mount arbitrary directories into these volumes.
-Stop the app before a manual ownership repair. Do not use docker compose
-down -v on an existing installation. Run one application replica.
+HTTP 200 `setup-required` means PostgreSQL/Redis and setup are available;
+`ready` means the Discord client is also ready. A completed setup with a
+disconnected gateway returns HTTP 503; the app stays up, retries failed
+initial gateway login, and Discord.js reconnects established sessions.
+Do not mistake this for an end-to-end live Discord certification.
+
+The non-root app uses uid/gid 1000, all capabilities dropped. The one-shot
+app-init creates private `state/` (0700), independent 0600 service credential
+files, 32-byte random master key and one-time host code. PostgreSQL and Redis
+are each mounted only the relevant service credential subdirectory. Redis
+uses a temporary protected config file; passwords are not Docker command-line
+arguments or Compose environment variables. App state must not be served by
+the proxy or committed to Git. The database holds AES-256-GCM encrypted
+application credentials; the key is derived from the master key using HKDF.
+An independently derived HMAC key protects dashboard sessions, which expire
+after eight hours; setup authorization is a separate 15-minute HttpOnly cookie.
+Do not delete or regenerate the master key. See [key and recovery policy](session-secret.md).
+
+Existing database and uploaded data are preserved. For migrations from 5.0.2
+or the old repo, follow [migration.md](migration.md) before starting; the old
+.env format is not supported. Never run `docker compose down -v` on an
+existing installation. Run one app replica only.
 
 ## Backup and recovery
-
-Back up before every upgrade, and regularly to a separate private location:
 
 ```bash
 bash scripts/backup.sh --quiesce
 ```
 
-This stops the app if running, dumps PostgreSQL and archives uploads into a
-private partial directory, checks the dump and creates SHA256SUMS, atomically
-renames the directory and restarts the previous app. A default live backup
-does not stop service but can contain DB/upload timing differences. Save
-.env separately in an encrypted location. Do not copy Redis session
-credentials into backups; users sign in again after restoration. Rotate
-secrets after a suspected disclosure. Application and service logs are not
-included because they may contain private data.
+This stops the app if running, dumps PostgreSQL, archives uploads, streams the
+matching master key into the private backup directory, verifies the dump,
+writes checksums, and atomically renames the directory before restarting the app.
+A live backup without --quiesce may capture inconsistent DB/upload timing.
+The backup **contains the means to decrypt stored credentials**: keep it in
+encrypted private storage with restricted access. Do not copy Redis sessions
+or DB/Redis passwords; fresh recovery generates new service credentials.
+Save the optional public-origin file separately.
 
-Restore only into a fresh, isolated installation with an empty database
-and empty uploads; the script refuses a running app or nonempty target.
-Do not use the same Discord token on two running instances.
+Restore only into a fresh isolated deployment with empty PostgreSQL and empty
+uploads. Do not start the restored app while its original bot is running.
+Use a different directory and Compose project name when restoring on the same host.
 
 ```bash
-docker compose up -d --wait postgres
+docker compose up -d --build --wait postgres redis
 bash scripts/restore.sh /absolute/path/to/backup --confirm-fresh
 docker compose up -d --build --wait --wait-timeout 180
-docker compose ps
 ```
 
-The restore script verifies the checksum manifest, rejects archive traversal,
-symlinks and special files, stages uploads, restores the database in a single
-transaction and installs the uploads directory. If anything fails after DB
-commit, keep the app stopped and inspect this *disposable* target; do not
-retry against the nonempty DB or delete production volumes. Test recovery
-on a separate server before relying on backups. Monitor disk usage, log
-rotation, Redis health and Discord connectivity. No automated test can
-replace a live Discord and HTTPS VPS acceptance check.
+The restore script verifies the exact checksum manifest, rejects archive traversal,
+symlinks and special files, atomically installs the matching master key, restores
+the database in a single transaction and stages uploads. A legacy backup without
+setup_config may omit the master key; it opens the wizard on first app launch.
+Completed setup is restored without reusing the one-time code. If restore fails
+after DB commit, keep the target stopped; do not retry into a nonempty target.
+Test disaster recovery on a separate server before relying on backups.
 
-For Vue hot-reload development only, use the separate dev origin and register
-http://localhost:5173/api/auth/callback; set CORS_ORIGIN=http://localhost:5173
-and FRONTEND_URL=http://localhost:5173/. Start the backend on port 3000 and
-frontend Vite on port 5173. Do not copy these loopback settings to a VPS.
+## Local development
+
+For non-container development, create a private 0700 state directory with
+0600 master-key, setup-code, db/db-password and redis/redis-password containing
+disposable credentials; set RAID_STATE_DIR to that directory. Configure the
+database/Redis addresses using DB_HOST, DB_PORT, DB_USERNAME, DB_NAME,
+REDIS_HOST and REDIS_PORT. Use a password-protected test Redis instance.
+Vite proxies /api, /images and /uploads to localhost:3000; set
+PUBLIC_ORIGIN=http://localhost:5173 for hot-reload OAuth2 testing and register
+the exact redirect URL. Never expose a development origin on a VPS.

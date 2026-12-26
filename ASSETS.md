@@ -2,8 +2,7 @@
 
 The project's original source code and documentation are MIT-licensed. The
 geometric radar placeholder (src/images/placeholder.svg) and project-created
-UI icons are original. No game illustrations are distributed with version
-5.0.2. Boss names are descriptive references; game and Discord names and
+UI icons are original. No game illustrations are distributed. Boss names are descriptive references; game and Discord names and
 trademarks remain with their respective owners; this project is not affiliated.
 The screenshots under docs/screenshots are original captures of the production frontend using synthetic CI raid and guild data; they contain no third-party game artwork or private user data.
 Inter and Space Mono are installed as Fontsource packages with their own

@@ -18,7 +18,7 @@ import {
   Req,
   Logger,
 } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
+import { SetupConfigService } from '../../setup/setup-config.service'
 import { Client } from 'discord.js'
 
 import { SessionAuthGuard } from '../guards/session-auth.guard'
@@ -36,7 +36,6 @@ import { RedisCacheService } from '../../cache/redis-cache.service'
 @UseGuards(SessionAuthGuard)
 export class GuildsController {
   private readonly logger = new Logger(GuildsController.name)
-  private readonly ownerIds: string[]
 
   constructor(
     private readonly guildService: GuildService,
@@ -46,13 +45,8 @@ export class GuildsController {
     private readonly settingsLogService: SettingsLogService,
     private readonly cache: RedisCacheService,
     private readonly client: Client,
-    private readonly cfg: ConfigService,
-  ) {
-    this.ownerIds = (cfg.get('BOT_OWNER_IDS', '') as string)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-  }
+    private readonly setup: SetupConfigService,
+  ) {}
 
   private validateProfile(
     id: string,
@@ -69,7 +63,7 @@ export class GuildsController {
     }
   }
   private isBotOwner(user: SessionIdentity): boolean {
-    return this.ownerIds.includes(user.sub)
+    return this.setup.ownerIds.includes(user.sub)
   }
 
   /** Список гильдий — bot owner видит ВСЕ, обычный юзер только свои */

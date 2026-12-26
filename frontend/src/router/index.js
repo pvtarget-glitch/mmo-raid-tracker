@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/authStore'
 import { setupInterceptors } from '../composables/useApi'
 
 const routes = [
+  { path: '/setup', name: 'setup', component: () => import('../views/SetupWizardView.vue'), meta: { title: 'Initial setup' } },
   {
     path: '/board/:token',
     component: () => import('../views/guild/Live.vue'),
@@ -136,6 +137,19 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
+  // Ask the server instead of trusting browser storage or a stale authentication state.
+  let completed
+  try {
+    const response=await fetch('/api/setup/status',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)})
+    if(!response.ok)throw Error()
+    completed=(await response.json()).isCompleted
+  } catch { completed=false }
+  if(completed!==true){
+    authStore.clear()
+    if(to.name!=='setup')return {name:'setup'}
+    return true
+  }
+  if(to.name==='setup')return {name:'login'}
   authStore.checkExpiry()
   if (to.meta.auth || to.meta.guest) await authStore.load(to.name === 'auth-callback')
 

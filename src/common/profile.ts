@@ -1,3 +1,4 @@
+import { publicOrigin } from '../api/auth/origin'
 import { BadRequestException } from '@nestjs/common'
 import { Attachment } from 'discord.js'
 import { randomUUID } from 'crypto'
@@ -27,7 +28,7 @@ export function legacyBundledImage(url?: string | null) {
   if (legacyPattern.test(url)) return true
   try {
     const u = new URL(url)
-    return u.origin === new URL(process.env.FRONTEND_URL || 'http://localhost:3000').origin &&
+    return u.origin === publicOrigin().origin &&
       legacyPattern.test(u.pathname) && !u.search && !u.hash
   } catch {
     return false
@@ -53,7 +54,7 @@ function uploadParts(guild: string, url?: string | null) {
   try {
     if (url?.startsWith('https://') || url?.startsWith('http://')) {
       const parsed = new URL(url)
-      if (parsed.origin === new URL(process.env.FRONTEND_URL || 'http://localhost:3000').origin &&
+      if (parsed.origin === publicOrigin().origin &&
           !parsed.search && !parsed.hash) local = parsed.pathname
     }
   } catch { return }
@@ -69,7 +70,7 @@ export function checkImage(guild: string, url?: string | null) {
   // A full URL to our own upload store must pass the same guild/path check.
   try {
     const parsed = new URL(url)
-    if (parsed.origin === new URL(process.env.FRONTEND_URL || 'http://localhost:3000').origin &&
+    if (parsed.origin === publicOrigin().origin &&
         parsed.pathname.startsWith('/uploads/')) throw new BadRequestException('Image belongs to another guild or has an invalid path')
   } catch (e) { if (e instanceof BadRequestException) throw e }
   if (publicHttpsImage(url)) return
@@ -205,6 +206,6 @@ export function publicImage(b: Profile & { bossName: string }, guild: string) {
     }
     const stat = lstatSync(join(upload.dirs[2], upload.file))
     if (!stat.isFile() || stat.isSymbolicLink() || !stat.size || stat.size > limit) return
-    return new URL(path, process.env.FRONTEND_URL).href
+    return new URL(path, publicOrigin().origin).href
   } catch { return }
 }

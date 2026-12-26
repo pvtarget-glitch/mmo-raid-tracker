@@ -12,12 +12,10 @@ cleanup(){
   sudo rm -rf -- "$dir"
 }
 trap cleanup EXIT
-export DB_PASSWORD=$(openssl rand -hex 32) REDIS_PASSWORD=$(openssl rand -hex 32)
 docker tag raid-tracker:check scp-raid-tracker:local
 for d in a b; do
  mkdir -p "$dir/$d/scripts" "$dir/$d/uploads" "$dir/$d/logs"
  cp docker-compose*.yml "$dir/$d/"
- cp .env.example "$dir/$d/.env"
  cp scripts/{backup,restore}.sh "$dir/$d/scripts/"
 done
 cd "$dir/a"
@@ -30,6 +28,27 @@ docker compose up -d --wait postgres redis
 docker compose run --rm --no-deps app-init
 docker compose run --rm --no-deps app node -e "const fs=require('fs');if(process.getuid()!==1000)throw Error('UID');fs.accessSync('uploads/bosses/123456789012345678/demo.txt',fs.constants.W_OK);fs.writeFileSync('uploads/check.txt','demo');fs.writeFileSync('logs/check.log','demo')"
 cmp uploads/bosses/123456789012345678/demo.txt <(printf 'existing fixture\n')
+# Start the real app without a .env or Discord credentials.
+docker compose up -d --wait --wait-timeout 180 app
+docker compose exec -T app node scripts/ready.cjs
+docker compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/setup/status").then(r=>r.json()).then(s=>{if(s.isCompleted)throw Error("Setup must be incomplete")})'
+sudo test "$(sudo stat -c '%a:%u' state)" = 700:1000
+for f in state/master-key state/setup-code state/db/db-password state/redis/redis-password; do
+  test "$(sudo stat -c '%a:%u' "$f")" = 600:1000
+done
+# All infrastructure secrets must survive re-running app-init.
+sudo sha256sum state/master-key state/setup-code state/db/db-password state/redis/redis-password > /tmp/raid-fixture-state-${GITHUB_RUN_ID:-$}
+docker compose run --rm --no-deps app-init
+sudo sha256sum -c /tmp/raid-fixture-state-${GITHUB_RUN_ID:-$} >/dev/null
+rm /tmp/raid-fixture-state-${GITHUB_RUN_ID:-$}
+# Insert only a synthetic encrypted setup row (no real gateway token).
+docker compose stop app
+envelope=$(docker compose run --rm --no-deps -T app node -e 'const {sealSecrets}=require("./dist/setup/crypto");const r=require("node:crypto").randomBytes;process.stdout.write(sealSecrets({discordToken:r(32).toString("hex"),clientSecret:r(32).toString("hex")}))')
+docker compose exec -T postgres sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB" -v envelope="$1"' -- "$envelope" <<'SQL'
+UPDATE setup_config SET is_completed=true,encrypted_secrets=:'envelope',client_id='100000000000000042',completed_at=now() WHERE id=1;
+SQL
+unset envelope
+
 docker compose exec -T postgres sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"' <<'SQL'
 CREATE TABLE recovery_test (value text);
 INSERT INTO recovery_test VALUES ('preserved');
@@ -42,6 +61,10 @@ docker compose up -d --wait postgres redis
 bash scripts/restore.sh "$copy" --confirm-fresh
 docker compose run --rm --no-deps app-init
 docker compose run --rm --no-deps app node -e "const fs=require('fs');if(fs.readFileSync('uploads/check.txt','utf8')!=='demo')throw Error('Upload lost')"
+# Verify decryption under the restored original master key without launching a live Discord session.
+restored=$(docker compose exec -T postgres sh -ec 'psql -XAtq -U "$POSTGRES_USER" "$POSTGRES_DB" -c "SELECT encrypted_secrets FROM setup_config WHERE id=1"')
+printf '%s' "$restored" | docker compose run --rm --no-deps -T app node -e 'const fs=require("fs");const result=require("./dist/setup/crypto").unsealSecrets(fs.readFileSync(0,"utf8"));if(!result.discordToken||!result.clientSecret)throw Error("Restore decryption")'
+unset restored
 [[ "$(docker compose exec -T postgres sh -ec 'psql -XAtq -U "$POSTGRES_USER" "$POSTGRES_DB" -c "select value from recovery_test"')" == preserved ]]
 if bash scripts/restore.sh "$copy" --confirm-fresh; then echo 'Restore unexpectedly accepted nonempty target'; exit 1; fi
-echo 'Container UID, existing upload bytes, fresh database recovery and refusal checks passed'
+echo 'No-env Compose first boot, private stable state, non-root upgrades, encrypted setup recovery, uploads and refusal checks passed'

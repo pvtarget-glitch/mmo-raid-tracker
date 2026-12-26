@@ -1,3 +1,5 @@
+import { publicOrigin } from '../api/auth/origin'
+import { SetupConfigService } from '../setup/setup-config.service'
 import { applyProfile } from '../discord/embeds/embed-builders'
 import { Injectable, Logger } from '@nestjs/common'
 import { Cron } from '@nestjs/schedule'
@@ -99,11 +101,13 @@ export class SpawnNotifierService {
     private channels: ChannelHelper,
     private kills: KillLogService,
     private telegram: TelegramService,
+    private setup: SetupConfigService,
     private commands: CommandsService,
   ) {}
   private flushing = false
   @Cron('*/30 * * * * *')
   async flushTelegram() {
+    if (!this.setup.completed || !this.telegram.isConfigured) return
     if (this.flushing) return
     this.flushing = true
     try {
@@ -147,7 +151,7 @@ export class SpawnNotifierService {
   @Cron('0 17 3 * * *')
   async cleanUploads() {
     // Preserve user uploads by default; pruning is an opt-in maintenance policy.
-    if (process.env.PRUNE_UNUSED_UPLOADS !== '1') return
+    if (!this.setup.completed || process.env.PRUNE_UNUSED_UPLOADS !== '1') return
     const fs = await import('node:fs/promises')
     const root = 'uploads/bosses'
     for (const dir of await fs
@@ -162,7 +166,7 @@ export class SpawnNotifierService {
           continue
         const used = await this.db.query(
           'SELECT 1 FROM boss_settings WHERE image_url IN ($1,$2) UNION ALL SELECT 1 FROM custom_bosses WHERE image_url IN ($1,$2)',
-          ['/' + path, new URL('/' + path, process.env.FRONTEND_URL || 'http://localhost:3000').href],
+          ['/' + path, new URL('/' + path, publicOrigin().origin).href],
         )
         if (!used.length)
           await fs

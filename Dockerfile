@@ -34,7 +34,7 @@ COPY --chown=node:node --from=backend-builder /app/dist ./dist
 COPY --chown=node:node --from=frontend-builder /app/web-dist ./web-dist
 
 COPY scripts/ready.cjs scripts/prepare-volumes.cjs ./scripts/
-RUN mkdir -p logs uploads && chown node:node logs uploads
+RUN mkdir -p logs uploads state && chown node:node logs uploads state && chmod 700 state
 USER node
 ENV NODE_ENV=production
 

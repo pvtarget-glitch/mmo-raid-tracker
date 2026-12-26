@@ -1,81 +1,68 @@
-# Migration from the former SCP Raid Tracker repository
+# Migration from v5.0.2 / SCP Raid Tracker to MMO Raid Tracker 5.1.0
 
-The new repository has independent Git history. Do **not** pull it into an
-old checkout, force-reset, or remove old Git history. Version 5.0.2 keeps the
-same database schema, Redis session namespace, Discord callback routes,
-upload paths, database default `scp_raid_tracker`, Compose project name
-`scp-raid-tracker`, image tag `scp-raid-tracker:local` and named pgdata volume.
-These are compatibility identifiers, not the public brand.
+Do **not** pull a new independent Git history into the former checkout,
+force-reset, or remove old Git history. Do not enable automatic update
+across this version boundary. The stable database/project identifiers
+`scp_raid_tracker`, `scp-raid-tracker` and pgdata remain for compatibility;
+existing boss records, raid data, attendance, DKP and uploads are retained.
+The old .env credential format is no longer used. Configure Discord and
+optionally Telegram in the new wizard.
 
-## Existing Docker Compose installation (Linux)
+## Recommended: validated transfer into a new isolated installation
 
-Use an isolated clone alongside the old installation. Before proceeding,
-make a tested database/uploads backup and a private copy of your .env.
-Never post configuration, backups, logs or uploads to GitHub. Do not start
-two bot instances with the same token or database.
-
-1. In the **old** installation determine the running Compose project name
-   without printing environment secrets:
-
-   ```bash
-   docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])'
-   docker compose ps
-   bash scripts/backup.sh --quiesce
-   ```
-
-   If using a custom Compose project name, keep the same `-p NAME` or
-   COMPOSE_PROJECT_NAME for every old and new Compose command. The default
-   project name is `scp-raid-tracker`; the default named database volume is
-   `scp-raid-tracker_pgdata`. Check the actual volume before proceeding.
-
-2. Clone the new repo into a different directory and copy the existing
-   configuration while preserving private permissions. Replace the example
-   directories with your actual paths:
+1. Stop the old maintenance update worker. In the **old version's** checkout
+   create a private backup using its own `bash scripts/backup.sh --quiesce`.
+   Confirm the dump and uploads manifest. Retain the old .env privately for
+   reference only. Keep the existing named pgdata volume; never use down -v.
+2. Clone the new project into a distinct directory. If on the same host, use
+   a different Compose project name, e.g. `export COMPOSE_PROJECT_NAME=raid-new`
+   for **every** command in the new directory. Configure the same public HTTPS
+   origin in the new optional .env (and different loopback API_PORT if necessary).
+   Do not copy the old .env containing credentials.
+3. Stop the old bot with `docker compose down` in the old directory once you
+   are ready to switch. Start only the new PostgreSQL and Redis:
 
    ```bash
-   old=/opt/scp-raid-tracker
-   new=/opt/mmo-raid-tracker
-   git clone https://github.com/pvtarget-glitch/mmo-raid-tracker.git "$new"
-   cd "$old"
-   docker compose down    # NEVER use -v or --volumes
-   cp -p .env "$new/.env"
-   chmod 600 "$new/.env"
-   mkdir -p "$new/uploads" "$new/logs"
-   sudo cp -a uploads/. "$new/uploads/"
-   sudo cp -a logs/. "$new/logs/"
+   docker compose up -d --build --wait postgres redis
+   bash scripts/restore.sh /absolute/path/to/old/backup --confirm-fresh
+   docker compose up -d --build
    ```
 
-   The old Compose project must be stopped before synchronizing bind mounts.
-   If a directory does not exist, leave its new equivalent empty. Preserve
-   backups in the old private directory or another private location. Keep
-   the same existing PostgreSQL/Redis passwords, public origin, callback
-   and bot token. Do not expose a second instance. If SESSION_SECRET is absent or empty, a legacy JWT_SECRET of at least 32 characters is accepted. A deliberately new SESSION_SECRET invalidates existing dashboard sessions after app recreation, not raid data. See [session-secret.md](session-secret.md) for the rotation command; do not dump or flush Redis.
+   The restore accepts the prior version's checksum manifest if the dump has
+   no setup_config table. Migrations add the incomplete setup record and retain
+   older data. The new state is independent; keep the original private backup.
+4. Obtain the host code in the new directory using
+   `docker compose exec -T app cat /app/state/setup-code`. Complete setup at
+   the intended public origin with your own Discord application (and optional
+   Telegram configuration). Ensure the original bot is not running. Verify
+   /api/ready, guilds, boss overrides, scheduled events, uploaded images,
+   attendance, DKP, and a /tod in a test guild. Make a new private backup.
 
-3. In the new checkout verify the selected project is exactly the same
-   as before, and the correct pgdata volume already exists:
+The original database and uploads are untouched by this transfer. If it fails,
+stop the new stack without deleting volumes. The original installation can
+be restarted once the new bot is stopped; do not run both concurrently.
 
-   ```bash
-   cd "$new"
-   docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])'
-   docker volume inspect scp-raid-tracker_pgdata --format '{{.Name}}'
-   docker compose up -d --build --wait --wait-timeout 180
-   docker compose ps
-   curl -fsS http://127.0.0.1:3000/api/ready
-   ```
+## In-place upgrade (advanced; standard database identity only)
 
-   Substitute your actual project name/port/volume when different. The
-   app-init container adjusts permissions without changing upload contents.
-   Sign in and verify guilds, boss overrides, scheduled events, uploaded
-   images, attendance and DKP. Check /tod in a test guild. Verify a fresh
-   backup before enabling automatic maintenance.
+Use the transfer above if the old DB name/user is not exactly
+`scp_raid_tracker` / `raid`, or if the old credential is unknown.
+The new init container cannot automatically change the password of an existing
+PostgreSQL cluster. It deliberately does not read old .env secrets. Starting
+with an unrelated file-generated password will fail database authentication;
+it does not wipe the cluster. After a validated backup, an operator may
+preserve the existing default PostgreSQL credential in the new
+`state/db/db-password` file before app-init runs, mode 0600, ownership
+1000:1000, directory modes 0700. Use a private terminal and never put the
+credential in a command-line argument, Git or logs. Existing credentials
+must use the supported characters (letters, digits, common punctuation
+`_!@#$%^&*+=.,:;?-`) and be 16–128 characters; otherwise use the validated
+transfer. For this advanced method, first stop the old app and keep the
+same exact Compose project name and existing pgdata volume, prepare the
+private credential file through a trusted filesystem editor, then start the
+new stack. New Redis credentials and a new session key invalidate old web
+sessions. New setup does not overwrite existing raid data. Do not
+automatically delete state or reuse an unrelated master key.
 
-4. If migration fails, stop the new stack **without deleting volumes**.
-   Do not start both stacks. Retain the old checkout and its private
-   backup. Reconcile any changes made to copied uploads/logs before
-   restarting the old installation; if data was changed, restore a tested
-   pre-upgrade backup into a fresh isolated database rather than overwriting
-   a running production installation.
-
-For a separate fresh installation, follow README.md and docs/deployment.md.
-Future git pull --ff-only and the maintenance update worker must target this
-new repository only.
+After migrating to 5.1.0, use the standard backup/upgrade instructions for
+subsequent updates in this repository. For disaster recovery use the
+matching 5.1.0 backup, including master key.

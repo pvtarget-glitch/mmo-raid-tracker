@@ -34,11 +34,11 @@ Discord Administrator permission again. A revoked admin cannot continue
 using guild operations with an existing valid session. A recently promoted
 admin may need to sign in again to refresh the guild list.
 
-An ID explicitly configured in BOT_OWNER_IDS gains global web owner access
+A user ID explicitly configured as a global owner in the initial setup gains global web owner access
 to all guilds where this bot is installed, plus owner-only administration
 such as system logs and broadcast. This is not a substitute for Discord
 Administrator and does not bypass Discord slash-command role checks.
 The Discord guild must exist in the bot's cache even for a configured bot
-owner. Raid Leader alone (without Administrator or BOT_OWNER_IDS) cannot
+owner. Raid Leader alone (without Administrator or global owner access) cannot
 enter the guild's web administration. Keep global bot owner IDs limited
 to trusted operators. Do not share administrator credentials.

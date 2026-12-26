@@ -1,3 +1,5 @@
+const protectedValues = new Set<string>()
+export function protectSecret(value?: string) { if (value && value.length >= 6) protectedValues.add(value) }
 const confidential = /(?:password|passwd|secret|token|authorization|cookie|oauth.?code|csrf|private.?key|api.?key)/i
 
 /** Redact configured secrets and common credential-bearing strings before writing or forwarding logs. */
@@ -7,6 +9,7 @@ export function redactText(input: unknown, max = 4000): string {
   for (const [k,v] of Object.entries(process.env)) {
     if (confidential.test(k) && v && v.length >= 6) text = text.split(v).join('[REDACTED]')
   }
+  for (const value of protectedValues) text = text.split(value).join('[REDACTED]')
   text = text
     .replace(/(https?:\/\/api\.telegram\.org\/bot)[A-Za-z0-9_:\-]+/gi, '$1[REDACTED]')
     .replace(/([a-z][a-z0-9+.-]*:\/\/[^\s/@:]+:)[^\s/@]+@/gi, '$1[REDACTED]@')

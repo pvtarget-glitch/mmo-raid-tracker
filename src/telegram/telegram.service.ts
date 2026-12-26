@@ -1,16 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { SetupConfigService } from '../setup/setup-config.service'
 
 @Injectable()
 export class TelegramService {
   private readonly logger = new Logger(TelegramService.name)
-  private readonly botToken: string | undefined
-  private readonly chatId: string | undefined
-
-  constructor(private readonly cfg: ConfigService) {
-    this.botToken = cfg.get('TELEGRAM_BOT_TOKEN')
-    this.chatId = cfg.get('TELEGRAM_CHAT_ID')
-  }
+  constructor(private readonly cfg: ConfigService, private readonly setup: SetupConfigService) {}
+  private get botToken() { return this.setup.telegramToken }
+  private get chatId() { return this.setup.telegramChatId }
 
   async healthy() {
     if (!this.botToken) return null

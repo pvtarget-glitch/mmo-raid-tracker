@@ -1,18 +1,32 @@
 # Stable legacy project ID: preserve the existing PostgreSQL named volume.
 name: scp-raid-tracker
 services:
+  app-init:
+    image: scp-raid-tracker:local
+    build: .
+    user: "0:0"
+    restart: "no"
+    command: ["node", "scripts/prepare-volumes.cjs"]
+    volumes:
+      - ./state:/app/state
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${DB_NAME:?}
-      POSTGRES_USER: ${DB_USERNAME:?}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: scp_raid_tracker
+      POSTGRES_USER: raid
+      POSTGRES_PASSWORD_FILE: /run/raid-db/db-password
+    depends_on:
+      app-init:
+        condition: service_completed_successfully
     entrypoint: ["/bin/sh", "-ec", 'chown postgres:1000 /var/log/postgresql; chmod 2750 /var/log/postgresql; find /var/log/postgresql -maxdepth 1 -type f -name "*.log" -exec chown postgres:1000 {} + -exec chmod 0640 {} +; exec docker-entrypoint.sh "$$@"', "--"]
     command: [postgres, -c, logging_collector=on, -c, log_directory=/var/log/postgresql, -c, log_timezone=UTC, -c, log_filename=postgresql-%Y-%m-%d.log, -c, log_file_mode=0640]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./logs/postgres:/var/log/postgresql
+      - ./state/db:/run/raid-db:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -21,25 +35,35 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
-    entrypoint: [sh, -ec, 'chown redis:1000 /data; chmod 2750 /data; if [ -f /data/redis.log ]; then chown redis:1000 /data/redis.log; chmod 0640 /data/redis.log; fi; umask 027; exec docker-entrypoint.sh redis-server --requirepass "$REDIS_PASSWORD" --logfile /data/redis.log']
+    depends_on:
+      app-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        chown redis:1000 /data
+        chmod 2750 /data
+        if [ -f /data/redis.log ]; then chown redis:1000 /data/redis.log; chmod 0640 /data/redis.log; fi
+        umask 077
+        mkdir -p /run/raid-config
+        password=$$(cat /run/raid-redis/redis-password)
+        case "$$password" in *[!0-9a-f]*|'') exit 1;; esac
+        [ "$${#password}" = 64 ]
+        printf 'requirepass %s\nlogfile /data/redis.log\n' "$$password" > /run/raid-config/redis.conf
+        unset password
+        chown -R redis:redis /run/raid-config
+        exec docker-entrypoint.sh redis-server /run/raid-config/redis.conf
     healthcheck:
-      test: ["CMD-SHELL", 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q "^PONG$"']
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$(cat /run/raid-redis/redis-password)" redis-cli ping | grep -q "^PONG$"']
       interval: 5s
       timeout: 3s
       retries: 20
     volumes:
       - ./logs/redis:/data
-  app-init:
-    image: scp-raid-tracker:local
-    build: .
-    user: "0:0"
-    restart: "no"
-    command: ["node", "scripts/prepare-volumes.cjs"]
-    volumes:
-      - ./logs:/app/logs
-      - ./uploads:/app/uploads
+      - ./state/redis:/run/raid-redis:ro
+    tmpfs:
+      - /run/raid-config:mode=0700
   app:
     image: scp-raid-tracker:local
     build: .
@@ -50,16 +74,19 @@ services:
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "node", "scripts/ready.cjs"]
-      interval: 30s
+      interval: 20s
       timeout: 6s
       retries: 3
       start_period: 45s
     restart: unless-stopped
-    env_file: .env
     environment:
       NODE_ENV: production
+      API_PORT: "${API_PORT:-3000}"
+      PUBLIC_ORIGIN: "${PUBLIC_ORIGIN:-http://localhost:${API_PORT:-3000}}"
       DB_HOST: postgres
       DB_PORT: "5432"
+      DB_USERNAME: raid
+      DB_NAME: scp_raid_tracker
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       LOG_DIR: logs
@@ -73,6 +100,7 @@ services:
     ports:
       - "127.0.0.1:${API_PORT:-3000}:${API_PORT:-3000}"
     volumes:
+      - ./state:/app/state
       - ./logs:/app/logs
       - ./uploads:/app/uploads
       - ./logs/postgres:/app/logs/postgres:ro

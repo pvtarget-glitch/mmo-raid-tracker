@@ -20,7 +20,12 @@ const { applyHttpSecurity } = require('../dist/common/http-security')
 const net = require('node:net')
 async function freePort(){const srv=net.createServer();await new Promise(r=>srv.listen(0,'127.0.0.1',r));const port=srv.address().port;await new Promise(r=>srv.close(r));return port}
 async function run() {
-  require('./session-config.cjs').run()
+  const setupTest=require('./setup.cjs')
+  const fixture=await setupTest.createFixture()
+  process.env.RAID_STATE_DIR=fixture.dir
+  await setupTest.runCryptoChecks(fixture)
+  const fs=require('node:fs/promises'), path=require('node:path')
+  let network
   const name = 'raid_test_' + randomBytes(6).toString('hex')
   const pg = new Pg({
     host: '127.0.0.1',
@@ -40,20 +45,12 @@ async function run() {
       NODE_ENV: 'production',
       REDIS_PORT: process.env.REDIS_PORT || '6379',
        REDIS_DB: '15',
-       CORS_ORIGIN: origin,
-       FRONTEND_URL: origin + '/',
-       DISCORD_REDIRECT_URI: origin + '/api/auth/callback',
-       // Deliberately synthetic ID; no account or credential is used.
-       DISCORD_CLIENT_ID: String(10n ** 17n + 42n),
-       DISCORD_CLIENT_SECRET: randomBytes(32).toString('hex'),
+       PUBLIC_ORIGIN: origin,
       REDIS_HOST: '127.0.0.1',
-      DISCORD_TOKEN: 'test',
-      SESSION_SECRET: randomBytes(32).toString('hex'),
-      TELEGRAM_BOT_TOKEN: '',
-      TELEGRAM_CHAT_ID: '',
-      BOT_OWNER_IDS: '999',
     })
-    Client.prototype.login = async () => 'offline'
+    network=setupTest.mockFetch(origin,fixture)
+    let loginCalls=0
+    Client.prototype.login = async (token) => { assert.equal(token,fixture.discordToken); loginCalls++; return 'offline' }
     const db = new DataSource({
       type: 'postgres',
       host: '127.0.0.1',
@@ -76,18 +73,29 @@ async function run() {
       await db.destroy()
     }
     const { AppModule } = require('../dist/app.module')
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-    })
-    const pipe = new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    })
-    applyHttpSecurity(app)
-    app.useGlobalPipes(pipe)
-    await app.init()
+    const pipe = new ValidationPipe({whitelist:true,forbidNonWhitelisted:true,transform:true})
+    async function launch(){
+      const instance=await NestFactory.create(AppModule,{logger:false,abortOnError:false})
+      applyHttpSecurity(instance)
+      instance.useGlobalPipes(pipe)
+      await instance.listen(port,'127.0.0.1')
+      const cache=instance.get(RedisCacheService)
+      for(let i=0;i<50 && !(await cache.healthy());i++)await new Promise(r=>setTimeout(r,100))
+      assert.equal(await cache.healthy(),true)
+      return instance
+    }
+    app=await launch()
+    assert.equal(loginCalls,0,'Discord login before setup')
+    await setupTest.runSetup({origin,f:fixture,network,app})
+    for(let i=0;i<30 && loginCalls<1;i++)await new Promise(r=>setTimeout(r,100))
+    assert.equal(loginCalls,1)
+    await app.close(); app=undefined
+    app=await launch()
+    for(let i=0;i<30 && loginCalls<2;i++)await new Promise(r=>setTimeout(r,100))
+    assert.equal(loginCalls,2)
+    assert.equal(await fetch(origin+'/api/setup/status').then(r=>r.json()).then(x=>x.isCompleted),true)
+    assert.equal((await fetch(origin+'/api/setup/verify-host',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:fixture.code})})).status,410)
+    console.log('Restart loaded the encrypted configuration, refused setup replay and started the gateway once')
     const ds = app.get(DataSource)
     assert.equal(
       (await ds.query('select drop_result from kill_logs'))[0].drop_result,
@@ -180,13 +188,13 @@ async function run() {
     const identity = {sub:userId,username:'user',avatar:null,isBotOwner:false,guilds:[{id:guildId,name:'Test',icon:null,owner:true,permissions:'8'}]}
     const {token} = await sessions.issue(identity)
     // Test a rotated service instance against the real Redis session store.
-    const activeSecret = process.env.SESSION_SECRET
+    const activeSecret = require('../dist/api/auth/origin').sessionSecret()
     const originalRequest = { headers: { cookie: SESSION_COOKIE + '=' + token } }
     const originalKey = 'auth:session:' + require('node:crypto').createHmac('sha256', activeSecret).update(token).digest('hex')
     const ttl = await cache.redis.ttl(originalKey)
     assert.ok(ttl > 0 && ttl <= 8 * 60 * 60)
     try {
-      process.env.SESSION_SECRET = randomBytes(32).toString('hex')
+      await fs.writeFile(path.join(fixture.dir,'master-key'),randomBytes(32).toString('hex')+'\n',{mode:0o600})
       const rotated = new SessionService(cache)
       await assert.rejects(rotated.read(originalRequest), error => error.getStatus() === 401)
       const renewed = await rotated.issue(identity)
@@ -197,11 +205,10 @@ async function run() {
       // No cache-wide flush: the old record is still accessible using its old HMAC until expiry.
       assert.equal((await sessions.read(originalRequest)).sub, userId)
       assert.ok(await cache.redis.ttl(originalKey) > 0)
-    } finally { process.env.SESSION_SECRET = activeSecret }
+    } finally { await fs.writeFile(path.join(fixture.dir,'master-key'),fixture.master+'\n',{mode:0o600}) }
     console.log('Redis HMAC session rotation passed')
-    const ownerIdentity = {sub:'999',username:'owner',avatar:null,isBotOwner:true,guilds:[]}
+    const ownerIdentity = {sub:setupTest.ownerId,username:'owner',avatar:null,isBotOwner:true,guilds:[]}
     const headers = token => ({Cookie:SESSION_COOKIE+'='+token, Origin:origin})
-    await app.listen(port, '127.0.0.1')
     const url = (await app.getUrl()) + '/api/guilds/' + guildId
     assert.equal((await fetch(url + '/roles')).status, 401)
     assert.equal((await fetch(url + '/roles',{headers:{Authorization:'Bearer '+token}})).status,401)
@@ -549,7 +556,7 @@ async function run() {
             imageUrl,
           )
         assert.equal(payload.image, uploaded)
-        process.env.FRONTEND_URL = 'https://example.org/'
+        process.env.PUBLIC_ORIGIN = 'https://example.org'
         const embed = applyProfile(
           new (require('discord.js').EmbedBuilder)(),
           row,
@@ -559,7 +566,7 @@ async function run() {
         assert.equal(embed.color, 0x111222)
         assert.equal(embed.image.url, 'https://example.org' + imageUrl)
         assert.equal(embed.fields[0].value, 'Tower')
-        process.env.FRONTEND_URL = origin + '/'
+        process.env.PUBLIC_ORIGIN = origin
       } finally {
         await fs.unlink('.' + imageUrl)
       }
@@ -646,7 +653,7 @@ async function run() {
     assert.equal((await put('/ops/roles/456', { level: 2 })).status, 200)
     assert.equal(await kills.allowed({ ...join, member: { roles: ['456'] } }, 3), false)
     assert.equal(await kills.allowed({ ...join, member: { roles: ['456'] } }, 2), true)
-    assert.equal(await kills.allowed({ ...join, user: { id: '999' }, member: { roles: [] } }, 3), false)
+    assert.equal(await kills.allowed({ ...join, user: { id: setupTest.ownerId }, member: { roles: [] } }, 3), false)
     assert.equal(await kills.allowed({ ...join, memberPermissions: { has: () => true } }, 3), true)
 
     // Being a raid leader does not grant guild web-admin rights.
@@ -685,7 +692,7 @@ async function run() {
     await assert.rejects(kills.correct(guildId, b, current.id, userId))
     const { UndoCommand } = require('../dist/discord/commands/undo.command')
     const undo = new UndoCommand(bosses,kills)
-    const ownerWithoutRaidRole = {...officer(),user:{id:'999'},member:{roles:[]},createdTimestamp:Date.now()}
+    const ownerWithoutRaidRole = {...officer(),user:{id:setupTest.ownerId},member:{roles:[]},createdTimestamp:Date.now()}
     await undo.handle([ownerWithoutRaidRole], {boss:b.bossName})
     assert.equal(ownerWithoutRaidRole.text,'Raid leader required')
     const leaderUndo = {...officer(),createdTimestamp:Date.now()}
@@ -862,7 +869,7 @@ async function run() {
     const me = await (
       await fetch(apiBase + '/auth/me', { headers: ownerHeaders })
     ).json()
-    assert.equal(me.sub, '999')
+    assert.equal(me.sub, setupTest.ownerId)
     assert.ok(!('guilds' in me))
     const invalidBroadcast = await fetch(apiBase + '/notifications', {
       method: 'POST',
@@ -975,7 +982,7 @@ async function run() {
       }
     } finally {global.fetch=realFetch}
     const {redactText}=require('../dist/logger/redact')
-    const synthetic=process.env.SESSION_SECRET
+    const synthetic=fixture.master
     assert.ok(!redactText('secret '+synthetic).includes(synthetic))
     cache.redis.disconnect()
     assert.equal((await fetch(apiBase+'/auth/me',{headers:headers(token)})).status,503)
@@ -985,6 +992,8 @@ async function run() {
     if (app) await app.close()
     await pg.query('DROP DATABASE ' + name + ' WITH (FORCE)')
     await pg.end()
+    network?.restore()
+    await fs.rm(fixture.dir,{recursive:true,force:true})
   }
 }
 run().catch((e) => {

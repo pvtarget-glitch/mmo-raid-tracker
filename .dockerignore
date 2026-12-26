@@ -21,3 +21,6 @@ backups/
 web-dist
 frontend/web-dist
 uploads/
+
+# Private persistent setup state (never archive in Git or Docker build context).
+state/

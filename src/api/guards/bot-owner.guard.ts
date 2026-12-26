@@ -4,12 +4,12 @@ import {
   ExecutionContext,
   ForbiddenException,
 } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
+import { SetupConfigService } from '../../setup/setup-config.service'
 import { SessionIdentity } from '../auth/session.service'
 
 @Injectable()
 export class BotOwnerGuard implements CanActivate {
-  constructor(private readonly cfg: ConfigService) {}
+  constructor(private readonly setup: SetupConfigService) {}
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest()
@@ -19,10 +19,7 @@ export class BotOwnerGuard implements CanActivate {
       throw new ForbiddenException('Authentication required')
     }
 
-    const ownerIds = (this.cfg.get('BOT_OWNER_IDS', '') as string)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
+    const ownerIds = this.setup.ownerIds
 
     if (!ownerIds.includes(user.sub)) {
       throw new ForbiddenException('Only bot owners can access this resource')

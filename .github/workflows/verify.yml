@@ -74,9 +74,14 @@ jobs:
       - run: npm audit --prefix frontend --audit-level=high
       - run: npx playwright install --with-deps chromium
       - run: npm run build --prefix frontend
+      - name: Configure password on disposable Redis fixture
+        env:
+          FIXTURE_PASSWORD: raid-redis-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: docker exec "${{ job.services.redis.id }}" redis-cli CONFIG SET requirepass "$FIXTURE_PASSWORD" >/dev/null
       - run: npm test
         env:
           REDIS_PORT: ${{ job.services.redis.ports[6379] }}
+          REDIS_PASSWORD: raid-redis-ci-${{ github.run_id }}-${{ github.run_attempt }}
           RAID_BROWSER_TEST: "1"
           RAID_CAPTURE_DIR: ${{ runner.temp }}/raid-theme-shots
           DB_PORT: ${{ job.services.postgres.ports[5432] }}
@@ -92,12 +97,10 @@ jobs:
           bash -n scripts/backup.sh
           bash -n scripts/maintenance.sh
           bash -n scripts/restore.sh
-          bash -n scripts/rotate-session-secret.sh
           node --check scripts/prepare-volumes.cjs
           node --check scripts/ready.cjs
           node --check frontend/public/sw.js
-          cp .env.example .env
-          DB_PASSWORD=$(openssl rand -hex 32) REDIS_PASSWORD=$(openssl rand -hex 32) docker compose config --quiet
+          docker compose config --quiet
           docker build --tag raid-tracker:check .
           docker run --rm raid-tracker:check node -e "require('./dist/common/version');require('sharp');require('fs').accessSync('web-dist/index.html');if(process.getuid()!==1000)throw Error('Not running unprivileged')"
 

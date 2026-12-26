@@ -1,6 +1,6 @@
 {
   "name": "mmo-raid-tracker",
-  "version": "5.0.2",
+  "version": "5.1.0",
   "description": "MMORPG Raid & World Boss Tracker Discord bot and API",
   "scripts": {
     "build": "nest build",

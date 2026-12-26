@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import Redis from 'ioredis'
+import { secretFile } from '../setup/state'
 
 @Injectable()
 export class RedisCacheService implements OnModuleDestroy {
@@ -12,7 +13,7 @@ export class RedisCacheService implements OnModuleDestroy {
     this.redis = new Redis({
       host: this.config.get('REDIS_HOST', 'localhost'),
       port: this.config.get<number>('REDIS_PORT', 6379),
-      password: this.config.get('REDIS_PASSWORD') || undefined,
+      password: secretFile('redis'),
       db: this.config.get<number>('REDIS_DB', 0),
       retryStrategy: (times) => Math.min(times * 200, 3000),
       enableOfflineQueue: false,

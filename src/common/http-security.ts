@@ -19,16 +19,18 @@ export function applyHttpSecurity(app: INestApplication, env: NodeJS.ProcessEnv 
     if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     if ((req.method === 'GET' || req.method === 'HEAD') && legacyBundledImage(req.path))
       return res.redirect(302, '/images/placeholder.svg')
-    if (req.path.startsWith('/api/')) {
+    if (req.path.toLowerCase().startsWith('/api/')) {
       res.setHeader('Cache-Control', 'no-store')
       if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers.origin !== origin)
         return res.status(403).json({ message: 'Invalid request origin' })
       if (req.method !== 'OPTIONS' && req.path !== '/api/ready') {
         // Do not trust a client-supplied X-Forwarded-For header. A reverse proxy should also rate-limit per real IP.
         const auth = req.path === '/api/auth/login' || req.path === '/api/auth/callback'
+        const setupHost = req.path.toLowerCase().replace(/\/$/, '') === '/api/setup/verify-host'
+        const setup = req.path.toLowerCase().startsWith('/api/setup/') && req.method !== 'GET'
         const image = req.method === 'POST' && /\/bosses\/[^/]+\/image$/.test(req.path)
-        const key = (auth ? 'auth:' : image ? 'image:' : 'api:') + (req.socket.remoteAddress || 'unknown')
-        const max = auth ? 30 : image ? 30 : 600
+        const key = (setupHost ? 'setup-host:' : setup ? 'setup:' : auth ? 'auth:' : image ? 'image:' : 'api:') + (req.socket.remoteAddress || 'unknown')
+        const max = setupHost ? 8 : setup ? 30 : auth ? 30 : image ? 30 : 600
         const now = Date.now()
         let bucket = buckets.get(key)
         if (!bucket || now - bucket.start >= WINDOW) {

@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { Controller, Get, Post, Query, Res, Req, UseGuards, UnauthorizedException, Logger } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
+import { SetupConfigService } from '../../setup/setup-config.service'
 import { Request, Response } from 'express'
 import { SessionAuthGuard } from '../guards/session-auth.guard'
 import { SessionService, SessionIdentity, SESSION_COOKIE, SESSION_TTL_SECONDS, cookieValue } from '../auth/session.service'
@@ -9,7 +9,7 @@ import { publicOrigin } from '../auth/origin'
 @Controller('api/auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name)
-  constructor(private readonly cfg: ConfigService, private readonly sessions: SessionService) {}
+  constructor(private readonly setup: SetupConfigService, private readonly sessions: SessionService) {}
 
   @Get('login')
   login(@Res() res: Response) {
@@ -20,7 +20,7 @@ export class AuthController {
       path: '/api/auth/callback', maxAge: 600000,
     })
     const params = new URLSearchParams({
-      state, client_id: this.cfg.getOrThrow('DISCORD_CLIENT_ID'),
+      state, client_id: this.setup.current.clientId,
       redirect_uri: origin.redirect, response_type: 'code', scope: 'identify guilds',
     })
     res.redirect('https://discord.com/api/oauth2/authorize?' + params)
@@ -40,8 +40,8 @@ export class AuthController {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
-          client_id: this.cfg.getOrThrow('DISCORD_CLIENT_ID'),
-          client_secret: this.cfg.getOrThrow('DISCORD_CLIENT_SECRET'),
+          client_id: this.setup.current.clientId,
+          client_secret: this.setup.current.clientSecret,
           grant_type: 'authorization_code', code, redirect_uri: origin.redirect,
         }),
       })
@@ -66,7 +66,7 @@ export class AuthController {
         icon: typeof g.icon === 'string' && /^[a-zA-Z0-9_]{1,128}$/.test(g.icon) ? g.icon : null,
         owner: g.owner === true, permissions: String(g.permissions ?? '0'),
       }))
-      const ownerIds = this.cfg.get<string>('BOT_OWNER_IDS', '').split(',').map(s => s.trim()).filter(Boolean)
+      const ownerIds = this.setup.ownerIds
       // Rotate the old session on every login. No OAuth access token or session secret enters the frontend.
       await this.sessions.revoke(req)
       const session = await this.sessions.issue({
@@ -91,7 +91,7 @@ export class AuthController {
   @UseGuards(SessionAuthGuard)
   me(@Req() req: { user: SessionIdentity }) {
     const { sub, username, avatar, expiresAt } = req.user
-    const isBotOwner = this.cfg.get<string>('BOT_OWNER_IDS', '').split(',').some(id => id.trim() === sub)
+    const isBotOwner = this.setup.ownerIds.includes(sub)
     return { sub, username, avatar, expiresAt, isBotOwner }
   }
 

@@ -6,7 +6,7 @@ fetch('http://127.0.0.1:' + port + '/api/ready', {
   .then(async (response) => {
     if (!response.ok) throw Error()
     const body = await response.json()
-    if (body.status !== 'ready' || body.version !== version) throw Error()
+    if (!['ready','setup-required'].includes(body.status) || body.version !== version) throw Error()
   })
   .catch(() => {
     process.exitCode = 1

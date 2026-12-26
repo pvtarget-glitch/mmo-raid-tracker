@@ -16,6 +16,7 @@ python3 - "$source_dir" <<'PY'
 import hashlib, pathlib, sys
 p=pathlib.Path(sys.argv[1])
 expected={'db.dump','uploads.tar.gz','revision'}
+if (p/'master-key').exists(): expected.add('master-key')
 checks={}
 for line in (p/'SHA256SUMS').read_text().splitlines():
     digest,name=line.split(maxsplit=1)
@@ -28,7 +29,17 @@ for name,digest in checks.items():
     if not file.is_file() or file.is_symlink(): raise SystemExit('Invalid backup file')
     with file.open('rb') as f:
         if hashlib.file_digest(f,'sha256').hexdigest()!=digest: raise SystemExit('Checksum mismatch')
+if 'master-key' in expected:
+    import re
+    if not re.fullmatch(r'[a-f0-9]{64}\n?',(p/'master-key').read_text()): raise SystemExit('Invalid backup master key')
 PY
+if [[ ! -f "$source_dir/master-key" ]]; then
+  # Only legacy dumps without the setup table can omit the master key.
+  listing=$(docker compose exec -T postgres pg_restore -l < "$source_dir/db.dump")
+  if grep -Eq 'TABLE( DATA)? public setup_config( |$)' <<< "$listing"; then
+    echo 'This setup database requires its matching master key.' >&2; exit 1
+  fi
+fi
 stage=$(mktemp -d .restore-XXXXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
 # Reject path traversal, links, special files, and duplicate file entries.
@@ -54,7 +65,12 @@ SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.o
 SQL
 )
 [[ "$rows" == 0 ]] || { echo 'Database must be empty; restore into a fresh installation.' >&2; exit 1; }
+if [[ -f "$source_dir/master-key" ]]; then
+  # Never copy DB/Redis passwords from the backup. Replace only the key on the fresh,
+  # stopped installation, atomically, through the unprivileged container.
+  docker compose run --rm --no-deps -T app node -e 'const fs=require("node:fs"),crypto=require("node:crypto");const root="/app/state",key=fs.readFileSync(0,"utf8").trim();if(!/^[a-f0-9]{64}$/.test(key))process.exit(1);if(fs.existsSync(root+"/setup-completed"))process.exit(1);const temp=root+"/master-key."+crypto.randomBytes(12).toString("hex")+".tmp";const fd=fs.openSync(temp,"wx",0o600);try{fs.writeFileSync(fd,key+"\n");fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(temp,root+"/master-key");const dir=fs.openSync(root,"r");try{fs.fsyncSync(dir)}finally{fs.closeSync(dir)}' < "$source_dir/master-key"
+fi
 docker compose exec -T postgres sh -ec 'pg_restore --single-transaction --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$source_dir/db.dump"
 if [[ -d uploads ]]; then rmdir uploads; fi
 mv -- "$stage/uploads" uploads
-echo 'Restore complete. Start app-init and app only after checking .env and isolated Discord credentials.'
+echo 'Restore complete. Keep the original application stopped; start the restored stack only when ready.'

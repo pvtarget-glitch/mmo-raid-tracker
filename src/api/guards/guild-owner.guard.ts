@@ -4,24 +4,18 @@ import {
   ExecutionContext,
   ForbiddenException,
 } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
+import { SetupConfigService } from '../../setup/setup-config.service'
 import { SessionIdentity } from '../auth/session.service'
 
 import { Client } from 'discord.js'
 
 @Injectable()
 export class GuildOwnerGuard implements CanActivate {
-  private readonly ownerIds: string[]
 
   constructor(
     private client: Client,
-    private readonly cfg: ConfigService,
-  ) {
-    this.ownerIds = (cfg.get('BOT_OWNER_IDS', '') as string)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-  }
+    private readonly setup: SetupConfigService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest()
@@ -34,7 +28,7 @@ export class GuildOwnerGuard implements CanActivate {
     if (!guild) throw new ForbiddenException()
 
     // Bot owner has full access to any installed guild
-    if (this.ownerIds.includes(user.sub)) {
+    if (this.setup.ownerIds.includes(user.sub)) {
       req._isBotOwner = true
       return true
     }

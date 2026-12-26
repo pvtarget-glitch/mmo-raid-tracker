@@ -9,7 +9,7 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
+import { SetupConfigService } from '../../setup/setup-config.service'
 
 import { SessionAuthGuard } from '../guards/session-auth.guard'
 import { SessionIdentity } from '../auth/session.service'
@@ -22,14 +22,11 @@ export class NotificationsController {
 
   constructor(
     private readonly notificationService: NotificationService,
-    private readonly cfg: ConfigService,
+    private readonly setup: SetupConfigService,
   ) {}
 
   private checkBotOwner(user: SessionIdentity) {
-    const ownerIds = (this.cfg.get('BOT_OWNER_IDS', '') as string)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
+    const ownerIds = this.setup.ownerIds
     if (!ownerIds.includes(user.sub)) {
       throw new ForbiddenException('Only bot owners can send notifications')
     }

@@ -4,7 +4,9 @@ import { ScheduleModule } from '@nestjs/schedule'
 import { ServeStaticModule } from '@nestjs/serve-static'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { IntentsBitField } from 'discord.js'
-import { NecordModule } from 'necord'
+import { DeferredNecordModule } from './setup/deferred-necord.module'
+import { SetupModule } from './setup/setup.module'
+import { secretFile } from './setup/state'
 import { join } from 'path'
 
 import { ApiModule } from './api/api.module'
@@ -26,7 +28,7 @@ import { TelegramModule } from './telegram/telegram.module'
 @Module({
   imports: [
     // ─── Config ────────────────────────────────────────
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
 
     // ─── Scheduler ─────────────────────────────────────
     ScheduleModule.forRoot(),
@@ -34,6 +36,7 @@ import { TelegramModule } from './telegram/telegram.module'
     // ─── Redis Cache (global) ──────────────────────────
     CacheModule,
     SessionModule,
+    SetupModule,
 
     // ─── i18n (global) ─────────────────────────────────
     I18nModule,
@@ -75,7 +78,7 @@ import { TelegramModule } from './telegram/telegram.module'
         host: cfg.get('DB_HOST', 'localhost'),
         port: cfg.get<number>('DB_PORT', 5432),
         username: cfg.get('DB_USERNAME', 'postgres'),
-        password: cfg.get('DB_PASSWORD'),
+        password: secretFile('db'),
         database: cfg.get('DB_NAME', 'scp_raid_tracker'),
         entities: [join(__dirname, '**/*.entity.js')],
         migrations: [join(__dirname, 'database/migrations/*.js')],
@@ -86,10 +89,8 @@ import { TelegramModule } from './telegram/telegram.module'
     }),
 
     // ─── Necord (Discord) ──────────────────────────────
-    NecordModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (cfg: ConfigService) => ({
-        token: cfg.getOrThrow('DISCORD_TOKEN'),
+    DeferredNecordModule.forRoot({
+        token: '',
         retryLimit: 5,
         intents: [
           IntentsBitField.Flags.Guilds,
@@ -98,7 +99,6 @@ import { TelegramModule } from './telegram/telegram.module'
           IntentsBitField.Flags.MessageContent,
           IntentsBitField.Flags.GuildScheduledEvents,
         ],
-      }),
     }),
 
     // ─── Feature modules ───────────────────────────────

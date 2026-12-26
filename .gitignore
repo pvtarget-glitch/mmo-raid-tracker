@@ -20,3 +20,6 @@ web-dist/
 .restore-*/
 playwright-report/
 test-results/
+
+# Private persistent setup state (never archive in Git or Docker build context).
+state/
