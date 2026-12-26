@@ -26,6 +26,14 @@ assert.match(read('.env.example'), /^DB_NAME=scp_raid_tracker$/m)
 assert.ok(read('scripts/maintenance.sh').includes('pvtarget-glitch/mmo-raid-tracker.git'))
 assert.ok(!read('scripts/maintenance.sh').includes('pvtarget-glitch/SCP-RAID-TRACKER.git'))
 assert.deepEqual(fs.readdirSync('src/images'), ['placeholder.svg'])
+for (const name of ['clean-dark-dashboard.webp', 'clean-light-live.webp', 'brutal-schedule.webp']) {
+  const relative = 'docs/screenshots/' + name
+  const image = fs.readFileSync(relative)
+  assert.equal(image.toString('ascii', 0, 4), 'RIFF')
+  assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+  assert.ok(image.length > 10000 && image.length < 500000)
+  assert.ok(read('README.md').includes('](' + relative + ')'))
+}
 const ru = json('frontend/src/ru.json')
 const files = fs
   .readdirSync('frontend/src', { recursive: true })

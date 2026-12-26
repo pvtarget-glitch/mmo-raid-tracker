@@ -5,6 +5,7 @@ geometric radar placeholder (src/images/placeholder.svg) and project-created
 UI icons are original. No game illustrations are distributed with version
 5.0.2. Boss names are descriptive references; game and Discord names and
 trademarks remain with their respective owners; this project is not affiliated.
+The screenshots under docs/screenshots are original captures of the production frontend using synthetic CI raid and guild data; they contain no third-party game artwork or private user data.
 Inter and Space Mono are installed as Fontsource packages with their own
 SIL Open Font License notices. Production frontend builds copy those notices to /licenses/inter-LICENSE.txt and /licenses/space-mono-LICENSE.txt alongside the redistributed fonts. Other dependencies retain their respective
 licenses (see package manifests and the installed packages' license files).
