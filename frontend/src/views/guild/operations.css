@@ -1,0 +1,71 @@
+.ops {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ops article,
+.ops form,
+.ops .row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.ops article {
+  border-top: 1px solid #80808055;
+  padding: 0.8rem 0;
+}
+.ops input,
+.ops button,
+.ops textarea,
+.ops select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #838895;
+  padding: 0.65rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.ops option {
+  color: #15151a;
+  background: #fff;
+}
+.ops button {
+  cursor: pointer;
+  border-color: currentColor;
+}
+.ops button:hover {
+  background: #8883;
+}
+.ops [role='alert'] {
+  color: #e55353;
+}
+.ops time {
+  font-variant-numeric: tabular-nums;
+}
+.ops strong {
+  margin-right: auto;
+}
+.ops button:disabled {
+  opacity: 0.55;
+}
+.gridmap {
+  position: relative;
+  aspect-ratio: 2;
+  margin: 2rem;
+  background:
+    linear-gradient(#8884 1px, transparent 1px),
+    linear-gradient(90deg, #8884 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+.ops .gridmap button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #191922;
+  color: white;
+  padding: 0.3rem;
+  font-size: 0.8rem;
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320">
+  <title>Neutral raid tracker placeholder</title>
+  <rect width="800" height="320" fill="#171b25"/>
+  <path d="M0 64h800M0 128h800M0 192h800M0 256h800M64 0v320M128 0v320M192 0v320M256 0v320M320 0v320M384 0v320M448 0v320M512 0v320M576 0v320M640 0v320M704 0v320M768 0v320" fill="none" stroke="#28303f" stroke-width="1"/>
+  <g fill="none" stroke="#796ab1" stroke-width="3">
+    <circle cx="400" cy="160" r="105"/><circle cx="400" cy="160" r="73"/><circle cx="400" cy="160" r="38"/>
+    <path d="M400 48v224M288 160h224M400 160l68-42" stroke-linecap="round"/>
+  </g>
+  <circle cx="400" cy="160" r="8" fill="#e1d7ff"/>
+  <circle cx="468" cy="118" r="5" fill="#e1d7ff"/>
+  <path d="M326 160a74 74 0 0 1 74-74" stroke="#e1d7ff" stroke-width="4" fill="none" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,81 @@
+# Stable legacy project ID: preserve the existing PostgreSQL named volume.
+name: scp-raid-tracker
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?}
+      POSTGRES_USER: ${DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    entrypoint: ["/bin/sh", "-ec", 'chown postgres:1000 /var/log/postgresql; chmod 2750 /var/log/postgresql; find /var/log/postgresql -maxdepth 1 -type f -name "*.log" -exec chown postgres:1000 {} + -exec chmod 0640 {} +; exec docker-entrypoint.sh "$$@"', "--"]
+    command: [postgres, -c, logging_collector=on, -c, log_directory=/var/log/postgresql, -c, log_timezone=UTC, -c, log_filename=postgresql-%Y-%m-%d.log, -c, log_file_mode=0640]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./logs/postgres:/var/log/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    entrypoint: [sh, -ec, 'chown redis:1000 /data; chmod 2750 /data; if [ -f /data/redis.log ]; then chown redis:1000 /data/redis.log; chmod 0640 /data/redis.log; fi; umask 027; exec docker-entrypoint.sh redis-server --requirepass "$REDIS_PASSWORD" --logfile /data/redis.log']
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping | grep -q "^PONG$"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - ./logs/redis:/data
+  app-init:
+    image: scp-raid-tracker:local
+    build: .
+    user: "0:0"
+    restart: "no"
+    command: ["node", "scripts/prepare-volumes.cjs"]
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+  app:
+    image: scp-raid-tracker:local
+    build: .
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "scripts/ready.cjs"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 45s
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      LOG_DIR: logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:${API_PORT:-3000}"
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+      - ./logs/postgres:/app/logs/postgres:ro
+      - ./logs/redis:/app/logs/redis:ro
+volumes:
+  pgdata:
